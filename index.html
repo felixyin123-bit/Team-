@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Rich Fam 活動量系統</title>
+    <title>Rich Fam 活動量系統 (v6 Final)</title>
     
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -20,7 +20,7 @@
                 extend: {
                     fontFamily: { sans: ['Inter', 'sans-serif'], mono: ['JetBrains Mono', 'monospace'] },
                     colors: {
-                        brand: { dark: '#0F172A', purple: '#7C3AED', pink: '#DB2777', cyan: '#06B6D4', green: '#10B981' }
+                        brand: { dark: '#0F172A', purple: '#7C3AED', pink: '#DB2777', cyan: '#06B6D4', green: '#10B981', orange: '#F97316' }
                     }
                 }
             }
@@ -31,38 +31,26 @@
         body { background-color: #F8FAFC; color: #0F172A; }
         ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
-        .glass-panel { background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.6); }
-        .loading-screen { position: fixed; inset: 0; background: #fff; z-index: 9999; display: flex; justify-content: center; align-items: center; font-weight: bold; color: #7C3AED; transition: opacity 0.5s; }
-        #error-display { display: none; position: fixed; inset: 0; z-index: 10000; background: #FEF2F2; padding: 20px; color: #991B1B; font-family: monospace; white-space: pre-wrap; overflow: auto; }
+        .glass-panel { background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.6); }
+        .loading-screen { position: fixed; inset: 0; background: #fff; z-index: 9999; display: flex; flex-direction: column; justify-content: center; align-items: center; font-weight: bold; color: #7C3AED; transition: opacity 0.5s; }
+        .setup-screen { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.95); z-index: 10000; display: flex; justify-content: center; align-items: center; backdrop-filter: blur(10px); }
     </style>
 </head>
 <body>
 
-    <!-- Error Display (Hidden by default) -->
-    <div id="error-display"></div>
-    
     <!-- Loading Screen -->
     <div id="loader" class="loading-screen">
-        正在載入 RICH FAM 系統...
+        <div class="mb-4 text-4xl animate-bounce">💎</div>
+        <div class="text-sm tracking-widest uppercase animate-pulse">Rich Fam OS Loading...</div>
     </div>
 
     <div id="root"></div>
-
-    <script>
-        // Global Error Handler
-        window.onerror = function(message, source, lineno, colno, error) {
-            document.getElementById('loader').style.display = 'none';
-            const errorDiv = document.getElementById('error-display');
-            errorDiv.style.display = 'block';
-            errorDiv.innerHTML = `<h1>系統錯誤 System Error</h1><p>${message}</p><p>Source: ${source}</p><p>Line: ${lineno}</p>`;
-        };
-    </script>
 
     <!-- 
       TYPE="TEXT/BABEL" with DATA-TYPE="MODULE" 
     -->
     <script type="text/babel" data-type="module">
-        import React, { useState, useEffect } from 'https://esm.sh/react@18.2.0';
+        import React, { useState, useEffect, useRef } from 'https://esm.sh/react@18.2.0';
         import ReactDOM from 'https://esm.sh/react-dom@18.2.0/client';
         
         // Import Lucide React Icons
@@ -70,7 +58,8 @@
             Trophy, Target, Calendar, Activity, TrendingUp, Save, Award, 
             BarChart3, Users, Plus, Trash2, Edit2, Lock, Unlock, Crown, 
             ChevronDown, NotebookPen, Lightbulb, AlertCircle, CheckCircle2, 
-            Quote, History, LayoutGrid, DollarSign, FileText, Rocket, Zap, Gem, Check
+            Quote, History, LayoutGrid, DollarSign, FileText, Rocket, Zap, Gem, Check,
+            Settings, Database, UserPlus, Handshake, CalendarCheck, Briefcase, UserCheck
         } from 'https://esm.sh/lucide-react@0.344.0';
 
         // Import Firebase V9 from ESM
@@ -78,23 +67,24 @@
         import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
         import { getFirestore, collection, doc, setDoc, onSnapshot, deleteDoc, updateDoc, query, increment } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
 
-        // --- Firebase Config ---
-        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
-            apiKey: "AIzaSyDemoKey", authDomain: "demo.firebaseapp.com", projectId: "demo"
-        };
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
-
-        const app = initializeApp(firebaseConfig);
-        const auth = getAuth(app);
-        const db = getFirestore(app);
-
-        // --- Constants (Chinese) ---
-        const ACTIVITY_TYPES = {
+        // --- Constants ---
+        
+        // 1. Sales Activities
+        const SALES_ACTIVITY_TYPES = {
             newClient: { id: 'newClient', label: 'New Client', desc:'新名單', points: 1, color: 'text-cyan-500', gradient: 'from-cyan-400 to-blue-500', icon: Users },
             sendMessage: { id: 'sendMessage', label: 'Invite / Msg', desc:'邀約訊息', points: 1, color: 'text-violet-500', gradient: 'from-violet-400 to-purple-500', icon: Activity },
             threeQ: { id: 'threeQ', label: '3Q Analysis', desc:'資格審查', points: 1, color: 'text-fuchsia-500', gradient: 'from-fuchsia-400 to-pink-500', icon: BarChart3 },
             salesKit: { id: 'salesKit', label: 'Presentation', desc:'Sales Kit', points: 2, color: 'text-orange-500', gradient: 'from-orange-400 to-amber-500', icon: TrendingUp },
             closing: { id: 'closing', label: 'Closing Deal', desc:'成交', points: 5, color: 'text-emerald-500', gradient: 'from-emerald-400 to-teal-500', icon: Award },
+        };
+
+        // 2. Recruitment Activities
+        const RECRUIT_ACTIVITY_TYPES = {
+            recruitNew: { id: 'recruitNew', label: 'New Recruit List', desc:'招募新名單', points: 1, color: 'text-blue-500', gradient: 'from-blue-400 to-indigo-500', icon: UserPlus },
+            recruitInvite: { id: 'recruitInvite', label: 'Recruit Invite', desc:'招募邀約', points: 1, color: 'text-indigo-500', gradient: 'from-indigo-400 to-purple-500', icon: Activity },
+            recruit3Q: { id: 'recruit3Q', label: 'Recruit 3Q', desc:'招募 3Q', points: 1, color: 'text-purple-500', gradient: 'from-purple-400 to-pink-500', icon: BarChart3 },
+            recruitIntro: { id: 'recruitIntro', label: 'Intro Upline', desc:'介紹團隊/Upline', points: 2, color: 'text-pink-500', gradient: 'from-pink-400 to-rose-500', icon: Handshake },
+            recruitNext: { id: 'recruitNext', label: 'Next Appt', desc:'Next Appointment', points: 5, color: 'text-rose-500', gradient: 'from-rose-400 to-red-500', icon: CalendarCheck },
         };
 
         const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -113,14 +103,20 @@
             if (mi > 0) return { month: MONTHS[mi-1], week: 'Week 4' };
             return { month: 'Dec', week: 'Week 4' };
         };
-        
-        // FIXED: Safe ID Generator instead of crypto.randomUUID for better compatibility
-        const generateId = () => {
-            return Date.now().toString(36) + Math.random().toString(36).substring(2);
-        };
+        const generateId = () => Date.now().toString(36) + Math.random().toString(36).substring(2);
 
         // --- Main Component ---
         function App() {
+            // Firebase State
+            const [fbApp, setFbApp] = useState(null);
+            const [fbAuth, setFbAuth] = useState(null);
+            const [fbDb, setFbDb] = useState(null);
+            const [isConfigured, setIsConfigured] = useState(false);
+            const [configString, setConfigString] = useState('');
+            const [isSetupOpen, setIsSetupOpen] = useState(false);
+            const [appId, setAppId] = useState('rich-fam-default');
+
+            // App State
             const [user, setUser] = useState(null);
             const [teamMembers, setTeamMembers] = useState([]);
             const [activities, setActivities] = useState({});
@@ -133,190 +129,257 @@
             const [selectedWeek, setSelectedWeek] = useState(getCurrentWeek());
             
             // UI State
-            const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-            const [editingItem, setEditingItem] = useState(null);
-            const [newItemText, setNewItemText] = useState('');
+            const [activityInputs, setActivityInputs] = useState({});
             const [saveStatus, setSaveStatus] = useState('');
             const [dealForm, setDealForm] = useState({ client: '', type: '', fyc: '' });
+            const [recruitForm, setRecruitForm] = useState({ name: '' }); // NEW: For successful recruit
             
-            // Manager UI
             const [isUserModalOpen, setIsUserModalOpen] = useState(false);
-            const [editingUser, setEditingUser] = useState(null); // Added this state
-            const [userForm, setUserForm] = useState({ name: '', role: '', target: 0, achieved: 0 });
+            const [editingUser, setEditingUser] = useState(null);
+            const [userForm, setUserForm] = useState({ name: '', role: '', target: 0, achieved: 0, recruitTarget: 0, recruitedCount: 0 });
 
+            // --- Initialization ---
             useEffect(() => {
-                const loader = document.getElementById('loader');
-                if(loader) loader.style.opacity = '0';
-                setTimeout(() => loader?.remove(), 500);
-            }, []);
+                const initSystem = async () => {
+                    let config = null;
+                    let storedConfig = localStorage.getItem('rich_fam_firebase_config');
+                    if (typeof __firebase_config !== 'undefined') {
+                        config = JSON.parse(__firebase_config);
+                        setAppId(typeof __app_id !== 'undefined' ? __app_id : 'rich-fam-default');
+                    } else if (storedConfig) {
+                        config = JSON.parse(storedConfig);
+                    }
 
-            // Auth
-            useEffect(() => {
-                const initAuth = async () => {
-                    try {
-                        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                            await signInWithCustomToken(auth, __initial_auth_token);
-                        } else {
-                            await signInAnonymously(auth);
+                    if (config) {
+                        try {
+                            const app = initializeApp(config);
+                            const auth = getAuth(app);
+                            const db = getFirestore(app);
+                            setFbApp(app); setFbAuth(auth); setFbDb(db); setIsConfigured(true);
+                            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                                await signInWithCustomToken(auth, __initial_auth_token);
+                            } else {
+                                await signInAnonymously(auth);
+                            }
+                            document.getElementById('loader').style.display = 'none';
+                        } catch (e) {
+                            console.error("Init Error", e);
+                            setIsSetupOpen(true);
+                            document.getElementById('loader').style.display = 'none';
                         }
-                    } catch (e) {
-                        console.error("Auth Error", e);
+                    } else {
+                        setIsSetupOpen(true);
+                        document.getElementById('loader').style.display = 'none';
                     }
                 };
-                initAuth();
-                return onAuthStateChanged(auth, setUser);
+                initSystem();
             }, []);
+
+            useEffect(() => {
+                if (!fbAuth) return;
+                return onAuthStateChanged(fbAuth, (u) => setUser(u));
+            }, [fbAuth]);
 
             // Data Fetching
             useEffect(() => {
-                if (!user) return;
+                if (!user || !fbDb) return;
                 try {
-                    const unsubUsers = onSnapshot(query(collection(db, 'artifacts', appId, 'public', 'data', 'users')), (snap) => {
+                    const unsubUsers = onSnapshot(query(collection(fbDb, 'artifacts', appId, 'public', 'data', 'users')), (snap) => {
                         const members = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
                         setTeamMembers(members);
-                        // Only set default if no user selected yet
                         if (!currentUser && members.length > 0) setCurrentUser(members[0]);
                     });
-                    const unsubActivities = onSnapshot(query(collection(db, 'artifacts', appId, 'public', 'data', 'activities')), (snap) => {
+                    const unsubActivities = onSnapshot(query(collection(fbDb, 'artifacts', appId, 'public', 'data', 'activities')), (snap) => {
                         const data = {}; snap.docs.forEach(doc => data[doc.id] = doc.data()); setActivities(data);
                     });
-                    const unsubReflections = onSnapshot(query(collection(db, 'artifacts', appId, 'public', 'data', 'reflections')), (snap) => {
+                    const unsubReflections = onSnapshot(query(collection(fbDb, 'artifacts', appId, 'public', 'data', 'reflections')), (snap) => {
                         const data = {}; snap.docs.forEach(doc => data[doc.id] = doc.data()); setReflections(data);
                     });
                     return () => { unsubUsers(); unsubActivities(); unsubReflections(); };
                 } catch (err) { console.error("Snapshot Error", err); }
-            }, [user]);
+            }, [user, fbDb, appId]);
 
-            // Logic
+            // Config Handlers
+            const handleConfigSave = () => {
+                if (!configString.trim()) { alert("請貼上 Firebase Config"); return; }
+                try {
+                    let config;
+                    try { config = new Function('return ' + configString)(); } catch (e) { config = JSON.parse(configString); }
+                    if (!config.apiKey || !config.projectId) { alert("設定格式不正確"); return; }
+                    localStorage.setItem('rich_fam_firebase_config', JSON.stringify(config));
+                    window.location.reload();
+                } catch (e) { alert("無法解析設定: " + e.message); }
+            };
+            const handleResetConfig = () => { if(confirm("確定要重置連線設定嗎？")) { localStorage.removeItem('rich_fam_firebase_config'); window.location.reload(); } };
+
+            // Logic Helpers
             const getWeeklyData = (uid, m, w) => activities[getDocId(uid, m, w)] || {};
-            const getReflectionData = (uid, m, w) => reflections[getDocId(uid, m, w)] || { win: '', challenge: '', takeaway: '', nextWeekTarget: 0 };
+            const getReflectionData = (uid, m, w) => reflections[getDocId(uid, m, w)] || { win: '', challenge: '', learning1: '', learning2: '', learning3: '', nextWeekTarget: 0 };
             
             const getEffectiveTargetScore = (uid, m, w) => {
                 const prev = getPrevWeekParams(m, w);
                 return (reflections[getDocId(uid, prev.month, prev.week)] || {}).nextWeekTarget || 0;
             };
 
-            const calculateWeeklyScore = (uid, m, w) => {
+            const calculateWeeklyScore = (uid, m, w, category = 'sales') => {
                 const data = getWeeklyData(uid, m, w);
-                return Object.keys(ACTIVITY_TYPES).reduce((acc, key) => acc + (data[key] || []).length * ACTIVITY_TYPES[key].points, 0);
+                const types = category === 'sales' ? SALES_ACTIVITY_TYPES : RECRUIT_ACTIVITY_TYPES;
+                return Object.keys(types).reduce((acc, key) => acc + (data[key] || []).length * types[key].points, 0);
             };
 
-            const calculateMonthlyScore = (userId, month) => {
-                let total = 0;
-                WEEKS.forEach(week => {
-                    total += calculateWeeklyScore(userId, month, week);
-                });
-                return total;
+            const calculateMonthlyScore = (userId, month, category = 'sales') => {
+                return WEEKS.reduce((acc, week) => acc + calculateWeeklyScore(userId, month, week, category), 0);
             };
 
             const calculateMVPs = (m, w) => {
-                let activityKing = null, closingKing = null, maxScore = -1, maxClosing = -1;
+                let activityKing = null, closingKing = null, recruitKing = null;
+                let maxActivity = -1, maxClosing = -1, maxRecruit = -1;
+
                 teamMembers.forEach(mem => {
-                    const score = calculateWeeklyScore(mem.id, m, w);
+                    // Sales Activity MVP
+                    const sScore = calculateWeeklyScore(mem.id, m, w, 'sales');
+                    if (sScore > maxActivity && sScore > 0) { maxActivity = sScore; activityKing = mem; }
+
+                    // Closing MVP
                     const data = getWeeklyData(mem.id, m, w);
                     const deals = (data.closing || []).length + (data.deals || []).length;
-                    if (score > maxScore && score > 0) { maxScore = score; activityKing = mem; }
                     if (deals > maxClosing && deals > 0) { maxClosing = deals; closingKing = mem; }
+
+                    // Recruit MVP (Based on Activity Score for now, or could be recruited count)
+                    const rScore = calculateWeeklyScore(mem.id, m, w, 'recruit');
+                    if (rScore > maxRecruit && rScore > 0) { maxRecruit = rScore; recruitKing = mem; }
                 });
-                return { activityKing, closingKing };
+                return { activityKing, closingKing, recruitKing };
             };
 
-            // Actions with Error Handling
+            // Actions
+            const checkDb = () => { if (!fbDb || !user) { alert("尚未連接資料庫。"); return false; } return true; };
+            
             const addItem = async (type) => {
-                if (!newItemText.trim() || !currentUser) return;
+                const text = activityInputs[type] || '';
+                if (!text.trim() || !currentUser || !checkDb()) return;
                 try {
                     const docId = getDocId(currentUser.id, selectedMonth, selectedWeek);
                     const currentData = activities[docId] || {};
-                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'activities', docId), { ...currentData, [type]: [...(currentData[type] || []), newItemText] });
-                    setNewItemText(''); setEditingItem(null);
+                    await setDoc(doc(fbDb, 'artifacts', appId, 'public', 'data', 'activities', docId), { ...currentData, [type]: [...(currentData[type] || []), text] });
+                    setActivityInputs(prev => ({...prev, [type]: ''}));
                 } catch(e) { alert('儲存失敗: ' + e.message); }
             };
 
+            // Add Sales Deal
             const addDeal = async () => {
-                if (!dealForm.client || !dealForm.fyc || !currentUser) return;
+                if (!dealForm.client || !dealForm.fyc || !currentUser || !checkDb()) return;
                 try {
                     const fyc = parseInt(dealForm.fyc);
                     const docId = getDocId(currentUser.id, selectedMonth, selectedWeek);
                     const currentData = activities[docId] || {};
-                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'activities', docId), { ...currentData, deals: [...(currentData.deals || []), { ...dealForm, id: Date.now(), fyc }] });
-                    await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', currentUser.id), { achieved: increment(fyc) });
+                    await setDoc(doc(fbDb, 'artifacts', appId, 'public', 'data', 'activities', docId), { ...currentData, deals: [...(currentData.deals || []), { ...dealForm, id: Date.now(), fyc }] });
+                    await updateDoc(doc(fbDb, 'artifacts', appId, 'public', 'data', 'users', currentUser.id), { achieved: increment(fyc) });
                     setDealForm({ client: '', type: '', fyc: '' });
                 } catch(e) { alert('新增保單失敗: ' + e.message); }
             };
 
+            // Add Successful Recruit (NEW)
+            const addRecruit = async () => {
+                if (!recruitForm.name || !currentUser || !checkDb()) return;
+                try {
+                    const docId = getDocId(currentUser.id, selectedMonth, selectedWeek);
+                    const currentData = activities[docId] || {};
+                    // Save to weekly activity doc
+                    await setDoc(doc(fbDb, 'artifacts', appId, 'public', 'data', 'activities', docId), { 
+                        ...currentData, 
+                        recruits: [...(currentData.recruits || []), { ...recruitForm, id: Date.now(), date: new Date().toISOString() }] 
+                    });
+                    // Increment User's total recruited count
+                    await updateDoc(doc(fbDb, 'artifacts', appId, 'public', 'data', 'users', currentUser.id), { recruitedCount: increment(1) });
+                    setRecruitForm({ name: '' });
+                } catch(e) { alert('新增招募失敗: ' + e.message); }
+            };
+
             const deleteDeal = async (idx, fyc) => {
+                if(!checkDb()) return;
                 try {
                     const docId = getDocId(currentUser.id, selectedMonth, selectedWeek);
                     const currentData = activities[docId] || {};
                     const newDeals = (currentData.deals || []).filter((_, i) => i !== idx);
-                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'activities', docId), { ...currentData, deals: newDeals });
-                    await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', currentUser.id), { achieved: increment(-fyc) });
+                    await setDoc(doc(fbDb, 'artifacts', appId, 'public', 'data', 'activities', docId), { ...currentData, deals: newDeals });
+                    await updateDoc(doc(fbDb, 'artifacts', appId, 'public', 'data', 'users', currentUser.id), { achieved: increment(-fyc) });
+                } catch(e) { alert('刪除失敗: ' + e.message); }
+            };
+
+            const deleteRecruit = async (idx) => {
+                if(!checkDb()) return;
+                try {
+                    const docId = getDocId(currentUser.id, selectedMonth, selectedWeek);
+                    const currentData = activities[docId] || {};
+                    const newRecruits = (currentData.recruits || []).filter((_, i) => i !== idx);
+                    await setDoc(doc(fbDb, 'artifacts', appId, 'public', 'data', 'activities', docId), { ...currentData, recruits: newRecruits });
+                    await updateDoc(doc(fbDb, 'artifacts', appId, 'public', 'data', 'users', currentUser.id), { recruitedCount: increment(-1) });
                 } catch(e) { alert('刪除失敗: ' + e.message); }
             };
 
             const deleteItem = async (type, idx) => {
+                if(!checkDb()) return;
                 try {
                     const docId = getDocId(currentUser.id, selectedMonth, selectedWeek);
                     const currentData = activities[docId] || {};
                     const newList = (currentData[type] || []).filter((_, i) => i !== idx);
-                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'activities', docId), { ...currentData, [type]: newList });
+                    await setDoc(doc(fbDb, 'artifacts', appId, 'public', 'data', 'activities', docId), { ...currentData, [type]: newList });
                 } catch(e) { alert('刪除失敗: ' + e.message); }
             };
 
             const saveReflection = async (field, value) => {
+                if(!checkDb()) return;
                 try {
                     const docId = getDocId(currentUser.id, selectedMonth, selectedWeek);
                     const current = reflections[docId] || {};
-                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'reflections', docId), { ...current, [field]: value }, { merge: true });
+                    await setDoc(doc(fbDb, 'artifacts', appId, 'public', 'data', 'reflections', docId), { ...current, [field]: value }, { merge: true });
                     if(field === 'temp') { setSaveStatus('saved'); setTimeout(()=>setSaveStatus(''), 1500); }
                 } catch(e) { alert('儲存失敗: ' + e.message); }
             };
 
-            // FIXED: saveUser using generateId instead of crypto.randomUUID
             const saveUser = async () => {
                 if(!userForm.name) { alert("請輸入姓名"); return; }
+                if(!checkDb()) return;
                 try {
-                    // Use editingUser ID if editing, otherwise generate NEW ID
                     const uid = editingUser ? editingUser.id : generateId();
-                    
-                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', uid), { 
+                    // If editing, keep existing achieved stats
+                    const baseData = editingUser ? 
+                        { achieved: editingUser.achieved, recruitedCount: editingUser.recruitedCount || 0 } : 
+                        { achieved: 0, recruitedCount: 0 };
+
+                    await setDoc(doc(fbDb, 'artifacts', appId, 'public', 'data', 'users', uid), { 
                         name: userForm.name, 
                         role: userForm.role, 
-                        target: Number(userForm.target), 
-                        // Only update achieved if adding new, or keep existing if editing
-                        achieved: editingUser ? editingUser.achieved : 0, 
+                        target: Number(userForm.target), // Sales Target
+                        recruitTarget: Number(userForm.recruitTarget || 0), // Recruit Target
+                        ...baseData,
                         avatar: userForm.name.substring(0,2).toUpperCase()
                     }, { merge: true });
-                    
-                    setIsUserModalOpen(false); 
-                    setEditingUser(null);
-                    setUserForm({name:'',role:'',target:0,achieved:0});
-                } catch(e) {
-                    alert('新增成員失敗: ' + e.message);
-                    console.error(e);
-                }
+                    setIsUserModalOpen(false); setEditingUser(null); setUserForm({name:'',role:'',target:0,achieved:0,recruitTarget:0});
+                } catch(e) { alert('儲存失敗: ' + e.message); }
             };
 
             const deleteUser = async (uid) => {
+                if(!checkDb()) return;
                 if(confirm('確定刪除成員？')) {
                     try {
-                        await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', uid));
+                        await deleteDoc(doc(fbDb, 'artifacts', appId, 'public', 'data', 'users', uid));
                         if(currentUser?.id === uid) setCurrentUser(null);
                     } catch(e) { alert('刪除失敗'); }
                 }
             };
 
-            // --- Sub Renders ---
-
+            // --- Renders ---
             const renderDashboard = () => {
-                const { activityKing, closingKing } = calculateMVPs(selectedMonth, selectedWeek);
-                const sorted = [...teamMembers].sort((a,b) => calculateWeeklyScore(b.id, selectedMonth, selectedWeek) - calculateWeeklyScore(a.id, selectedMonth, selectedWeek) || b.achieved - a.achieved);
-
+                const { activityKing, closingKing, recruitKing } = calculateMVPs(selectedMonth, selectedWeek);
+                const sorted = [...teamMembers].sort((a,b) => calculateWeeklyScore(b.id, selectedMonth, selectedWeek, 'sales') - calculateWeeklyScore(a.id, selectedMonth, selectedWeek, 'sales') || b.achieved - a.achieved);
                 return (
                     <div className="space-y-6 animate-in fade-in duration-500 pb-24">
-                        <div className="grid grid-cols-2 gap-4">
-                             {[{ title: "活動量之王", icon: Crown, bg: "bg-yellow-400", color: "text-yellow-600", valColor: "text-yellow-500", data: activityKing, suffix: "分", val: activityKing ? calculateWeeklyScore(activityKing.id, selectedMonth, selectedWeek) : 0 },
-                               { title: "本週成交王", icon: Gem, bg: "bg-emerald-400", color: "text-emerald-600", valColor: "text-emerald-500", data: closingKing, suffix: "單", val: closingKing ? (getWeeklyData(closingKing.id, selectedMonth, selectedWeek).closing||[]).length + (getWeeklyData(closingKing.id, selectedMonth, selectedWeek).deals||[]).length : 0 }
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                             {[{ title: "活動量之王", icon: Crown, bg: "bg-yellow-400", color: "text-yellow-600", valColor: "text-yellow-500", data: activityKing, suffix: "分", val: activityKing ? calculateWeeklyScore(activityKing.id, selectedMonth, selectedWeek, 'sales') : 0 },
+                               { title: "本週成交王", icon: Gem, bg: "bg-emerald-400", color: "text-emerald-600", valColor: "text-emerald-500", data: closingKing, suffix: "單", val: closingKing ? (getWeeklyData(closingKing.id, selectedMonth, selectedWeek).closing||[]).length + (getWeeklyData(closingKing.id, selectedMonth, selectedWeek).deals||[]).length : 0 },
+                               { title: "招募王", icon: UserPlus, bg: "bg-purple-400", color: "text-purple-600", valColor: "text-purple-500", data: recruitKing, suffix: "分", val: recruitKing ? calculateWeeklyScore(recruitKing.id, selectedMonth, selectedWeek, 'recruit') : 0 }
                              ].map((card, i) => (
                                 <div key={i} className="glass-panel rounded-3xl p-5 relative overflow-hidden group">
                                     <div className={`absolute top-0 right-0 w-24 h-24 ${card.bg} rounded-full blur-3xl opacity-20`}></div>
@@ -326,51 +389,48 @@
                                             <span className="text-xs font-bold uppercase tracking-wider text-slate-500">{card.title}</span>
                                         </div>
                                         {card.data ? (
-                                            <div>
-                                                <h3 className="text-xl font-black text-slate-800 leading-tight truncate">{card.data.name}</h3>
-                                                <p className={`text-3xl font-black ${card.valColor} mt-1`}>{card.val} <span className="text-sm text-slate-400 font-bold">{card.suffix}</span></p>
-                                            </div>
+                                            <div><h3 className="text-xl font-black text-slate-800 leading-tight truncate">{card.data.name}</h3><p className={`text-3xl font-black ${card.valColor} mt-1`}>{card.val} <span className="text-sm text-slate-400 font-bold">{card.suffix}</span></p></div>
                                         ) : <p className="text-slate-400 font-bold">---</p>}
                                     </div>
                                 </div>
                              ))}
                         </div>
-
                         <div className="glass-panel rounded-3xl p-6">
                             <h2 className="text-xl font-black text-slate-800 mb-6 flex items-center gap-2"><Trophy className="text-brand-purple" /> 排行榜 (Leaderboard)</h2>
                             <div className="space-y-3">
                                 {sorted.map((m, idx) => {
-                                    const score = calculateWeeklyScore(m.id, selectedMonth, selectedWeek);
-                                    const target = getEffectiveTargetScore(m.id, selectedMonth, selectedWeek);
+                                    const sScore = calculateWeeklyScore(m.id, selectedMonth, selectedWeek, 'sales');
+                                    const sTarget = getEffectiveTargetScore(m.id, selectedMonth, selectedWeek);
+                                    
                                     const revPct = m.target > 0 ? Math.min(100, (m.achieved/m.target)*100) : 0;
+                                    
+                                    // Recruit Data
+                                    const recruitTarget = m.recruitTarget || 3; // Default 3 recruits target if not set
+                                    const recruitedCount = m.recruitedCount || 0;
+                                    const recruitPct = recruitTarget > 0 ? Math.min(100, (recruitedCount/recruitTarget)*100) : 0;
+                                    
                                     return (
                                         <div key={m.id} className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 flex items-center gap-4 group hover:border-brand-purple transition-all">
                                             <div className={`w-8 h-8 rounded-full flex items-center justify-center font-black text-sm ${idx<3?'bg-slate-900 text-white':'bg-slate-100 text-slate-500'}`}>{idx+1}</div>
                                             <div className="flex-1">
-                                                <div className="flex justify-between items-center mb-1">
-                                                    <h3 className="font-bold text-slate-800">{m.name}</h3>
-                                                    <span className="text-2xl font-black text-brand-purple">{score}</span>
-                                                </div>
-                                                {target > 0 && (
-                                                    <div className="mb-2">
-                                                        <div className="flex justify-between text-[10px] uppercase font-bold text-slate-400 mb-1">
-                                                            <span>活動進度</span>
-                                                            <span>{Math.round((score/target)*100)}%</span>
-                                                        </div>
-                                                        <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
-                                                            <div className="h-full bg-gradient-to-r from-brand-purple to-brand-pink" style={{width:`${Math.min(100,(score/target)*100)}%`}}></div>
-                                                        </div>
-                                                    </div>
-                                                )}
-                                                <div>
+                                                <div className="flex justify-between items-center mb-1"><h3 className="font-bold text-slate-800">{m.name}</h3><span className="text-xl font-black text-brand-purple">{sScore} <span className="text-xs text-slate-400 font-medium">Sales</span></span></div>
+                                                
+                                                {/* Sales Activity Progress */}
+                                                {sTarget > 0 && <div className="mb-2"><div className="flex justify-between text-[10px] uppercase font-bold text-slate-400 mb-1"><span>銷售活動進度</span><span>{Math.round((sScore/sTarget)*100)}%</span></div><div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden"><div className="h-full bg-gradient-to-r from-brand-purple to-brand-pink" style={{width:`${Math.min(100,(sScore/sTarget)*100)}%`}}></div></div></div>}
+                                                
+                                                {/* Recruit Progress (Success Count) */}
+                                                <div className="mb-2">
                                                     <div className="flex justify-between text-[10px] uppercase font-bold text-slate-400 mb-1">
-                                                        <span>業績進度 (FYC)</span>
-                                                        <span>${m.achieved.toLocaleString()}</span>
+                                                        <span>成功招募人數 (Target: {recruitTarget})</span>
+                                                        <span className={recruitedCount > 0 ? 'text-indigo-600 font-bold' : ''}>{recruitedCount} 人 ({Math.round(recruitPct)}%)</span>
                                                     </div>
                                                     <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
-                                                        <div className={`h-full rounded-full ${revPct>=100?'bg-emerald-400':'bg-slate-800'}`} style={{width:`${revPct}%`}}></div>
+                                                        <div className="h-full bg-gradient-to-r from-blue-400 to-indigo-500" style={{width:`${recruitPct}%`}}></div>
                                                     </div>
                                                 </div>
+
+                                                {/* Revenue Progress */}
+                                                <div><div className="flex justify-between text-[10px] uppercase font-bold text-slate-400 mb-1"><span>業績目標 (FYC): ${m.target.toLocaleString()}</span><span className={revPct >= 100 ? 'text-green-600' : 'text-slate-600'}>${m.achieved.toLocaleString()} ({Math.round(revPct)}%)</span></div><div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden"><div className={`h-full rounded-full ${revPct>=100?'bg-emerald-400':'bg-slate-800'}`} style={{width:`${revPct}%`}}></div></div></div>
                                             </div>
                                         </div>
                                     )
@@ -383,54 +443,120 @@
 
             const renderInput = () => {
                 if(!currentUser) return <div className="text-center py-20 font-bold text-slate-400">請先選擇成員 (Select User)</div>;
-                const score = calculateWeeklyScore(currentUser.id, selectedMonth, selectedWeek);
+                const score = calculateWeeklyScore(currentUser.id, selectedMonth, selectedWeek, 'sales');
                 const target = getEffectiveTargetScore(currentUser.id, selectedMonth, selectedWeek);
                 const pct = target > 0 ? Math.min(100, (score/target)*100) : 0;
                 const deals = getWeeklyData(currentUser.id, selectedMonth, selectedWeek).deals || [];
+                const weeklyData = getWeeklyData(currentUser.id, selectedMonth, selectedWeek);
 
                 return (
                     <div className="space-y-6 pb-24 animate-in slide-in-from-right duration-300">
+                        {/* Target Banner */}
                         <div className="relative overflow-hidden bg-slate-900 rounded-[2rem] p-6 text-white shadow-xl">
                             <div className="absolute top-0 right-0 w-64 h-64 bg-brand-purple rounded-full blur-[80px] opacity-40"></div>
                             <div className="relative z-10 flex justify-between items-center">
-                                <div>
-                                    <div className="flex items-center gap-2 mb-1 opacity-80"><Zap size={14} className="text-yellow-400 fill-yellow-400"/><span className="text-xs font-bold uppercase tracking-widest">本週目標 (Target)</span></div>
-                                    <div className="text-4xl font-black">{target || '--'} <span className="text-sm opacity-50">分 (pts)</span></div>
-                                </div>
-                                <div className="text-right">
-                                    <div className="text-4xl font-black">{score}</div>
-                                    <div className={`text-xs font-bold ${pct>=100?'text-green-400':'opacity-50'}`}>{Math.round(pct)}% 達成</div>
-                                </div>
+                                <div><div className="flex items-center gap-2 mb-1 opacity-80"><Zap size={14} className="text-yellow-400 fill-yellow-400"/><span className="text-xs font-bold uppercase tracking-widest">銷售目標 (Sales Target)</span></div><div className="text-4xl font-black">{target || '--'} <span className="text-sm opacity-50">分 (pts)</span></div></div>
+                                <div className="text-right"><div className="text-4xl font-black">{score}</div><div className={`text-xs font-bold ${pct>=100?'text-green-400':'opacity-50'}`}>{Math.round(pct)}% 達成</div></div>
                             </div>
                             <div className="mt-4 h-1.5 bg-white/10 rounded-full overflow-hidden"><div className={`h-full ${pct>=100?'bg-green-400':'bg-brand-cyan'} transition-all duration-1000`} style={{width:`${pct}%`}}></div></div>
                         </div>
 
+                        {/* Deal Tracker */}
                         <div className="glass-panel rounded-3xl p-5 border-l-4 border-emerald-400">
                             <h3 className="font-bold text-slate-800 mb-3 flex items-center gap-2"><DollarSign size={18} className="text-emerald-500"/> 保單成交輸入 (Deal Tracker)</h3>
                             <div className="flex gap-2 mb-3">
                                 <input placeholder="客戶名稱" className="flex-1 bg-white border-none rounded-xl px-3 py-2 text-sm font-bold shadow-sm focus:ring-2 focus:ring-emerald-500" value={dealForm.client} onChange={e=>setDealForm({...dealForm,client:e.target.value})}/>
+                                <input placeholder="種類" className="flex-1 bg-white border-none rounded-xl px-3 py-2 text-sm font-bold shadow-sm focus:ring-2 focus:ring-emerald-500" value={dealForm.type} onChange={e=>setDealForm({...dealForm,type:e.target.value})}/>
                                 <input type="number" placeholder="FYC" className="w-20 bg-white border-none rounded-xl px-3 py-2 text-sm font-bold shadow-sm focus:ring-2 focus:ring-emerald-500" value={dealForm.fyc} onChange={e=>setDealForm({...dealForm,fyc:e.target.value})}/>
                                 <button onClick={addDeal} className="bg-emerald-500 text-white w-10 rounded-xl flex items-center justify-center shadow-lg active:scale-95"><Plus size={18}/></button>
                             </div>
-                            {deals.length > 0 && <div className="space-y-2">{deals.map((d,i)=>(<div key={i} className="flex justify-between items-center bg-emerald-50/50 p-2 rounded-xl text-sm"><span className="font-bold text-slate-700">{d.client}</span><div className="flex items-center gap-2"><span className="font-black text-emerald-600">+${d.fyc}</span><button onClick={()=>deleteDeal(i,d.fyc)}><Trash2 size={14} className="text-slate-400"/></button></div></div>))}</div>}
+                            {deals.length > 0 && <div className="space-y-2">{deals.map((d,i)=>(<div key={i} className="flex justify-between items-center bg-emerald-50/50 p-2 rounded-xl text-sm"><div className="flex flex-col"><span className="font-bold text-slate-700">{d.client}</span><span className="text-[10px] text-emerald-600 bg-white/60 px-1 rounded w-fit">{d.type}</span></div><div className="flex items-center gap-2"><span className="font-black text-emerald-600">+${d.fyc}</span><button onClick={()=>deleteDeal(i,d.fyc)}><Trash2 size={14} className="text-slate-400 hover:text-red-500"/></button></div></div>))}</div>}
                         </div>
 
                         <div className="grid gap-3">
-                            {Object.values(ACTIVITY_TYPES).map(t => {
-                                const count = (getWeeklyData(currentUser.id, selectedMonth, selectedWeek)[t.id] || []).length;
-                                const isEditing = editingItem?.type === t.id && editingItem?.index === -1;
+                            {Object.values(SALES_ACTIVITY_TYPES).map(t => {
+                                const entries = weeklyData[t.id] || [];
+                                const text = activityInputs[t.id] || '';
                                 return (
                                     <div key={t.id} className="bg-white rounded-3xl p-1 shadow-sm border border-slate-100">
                                         <div className={`rounded-[1.3rem] p-3 flex justify-between items-center bg-gradient-to-r ${t.gradient} text-white`}>
                                             <div className="flex items-center gap-3"><div className="p-2 bg-white/20 rounded-xl"><t.icon size={18}/></div><div><h4 className="font-bold leading-none text-sm">{t.label}</h4><span className="text-[10px] opacity-80 font-medium">{t.desc} ({t.points} pts)</span></div></div>
-                                            <span className="text-2xl font-black">{count}</span>
+                                            <span className="text-2xl font-black">{entries.length}</span>
                                         </div>
                                         <div className="p-2">
-                                            {isEditing ? (
-                                                <div className="flex gap-2"><input autoFocus placeholder="名字/備註..." className="flex-1 bg-slate-50 border-none rounded-xl px-3 text-sm font-bold" value={newItemText} onChange={e=>setNewItemText(e.target.value)} onKeyDown={e=>e.key==='Enter'&&addItem(t.id)} /><button onClick={()=>addItem(t.id)} className="bg-slate-900 text-white px-3 rounded-xl font-bold text-xs">確定</button></div>
-                                            ) : (
-                                                <button onClick={()=>{setEditingItem({type:t.id,index:-1});setNewItemText('')}} className="w-full py-2 rounded-xl border-2 border-dashed border-slate-200 text-slate-400 font-bold text-xs hover:border-brand-purple hover:text-brand-purple flex items-center justify-center gap-1"><Plus size={14}/> 新增紀錄 (Add Log)</button>
-                                            )}
+                                            <div className="flex gap-2 mb-2">
+                                                <input placeholder="名字/備註..." className="flex-1 bg-slate-50 border-none rounded-xl px-3 py-2 text-sm font-bold focus:ring-2 focus:ring-brand-purple" value={text} onChange={e => setActivityInputs(prev => ({...prev, [t.id]: e.target.value}))} onKeyDown={e => e.key === 'Enter' && addItem(t.id)} />
+                                                <button onClick={() => addItem(t.id)} className="bg-slate-900 text-white w-10 rounded-xl flex items-center justify-center shadow-md active:scale-95"><Plus size={16}/></button>
+                                            </div>
+                                            {entries.length > 0 && <div className="space-y-1 pl-1">{entries.map((item, idx) => (<div key={idx} className="flex justify-between items-center text-xs text-slate-600 bg-slate-50 px-2 py-1.5 rounded-lg group"><span className="truncate">{item}</span><button onClick={() => deleteItem(t.id, idx)} className="text-slate-300 hover:text-red-400"><Trash2 size={12}/></button></div>))}</div>}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+                );
+            };
+
+            const renderRecruitment = () => {
+                if(!currentUser) return <div className="text-center py-20 font-bold text-slate-400">請先選擇成員 (Select User)</div>;
+                const score = calculateWeeklyScore(currentUser.id, selectedMonth, selectedWeek, 'recruit');
+                
+                const recruitTarget = currentUser.recruitTarget || 0; // Recruit Target (Count)
+                const recruitedCount = currentUser.recruitedCount || 0; // Actual Count
+                
+                const weeklyData = getWeeklyData(currentUser.id, selectedMonth, selectedWeek);
+                const recruitsList = weeklyData.recruits || [];
+
+                return (
+                    <div className="space-y-6 pb-24 animate-in slide-in-from-right duration-300">
+                        {/* Recruit Target Banner */}
+                        <div className="relative overflow-hidden bg-indigo-900 rounded-[2rem] p-6 text-white shadow-xl">
+                            <div className="absolute top-0 right-0 w-64 h-64 bg-pink-500 rounded-full blur-[80px] opacity-40"></div>
+                            <div className="relative z-10 flex justify-between items-center">
+                                <div><div className="flex items-center gap-2 mb-1 opacity-80"><UserPlus size={14} className="text-pink-400"/><span className="text-xs font-bold uppercase tracking-widest">招募活動分數</span></div><div className="text-4xl font-black">{score} <span className="text-sm opacity-50">pts</span></div></div>
+                                <div className="text-right">
+                                    <div className="flex items-center gap-2 mb-1 justify-end opacity-80"><UserCheck size={14} className="text-green-400"/><span className="text-xs font-bold uppercase tracking-widest">成功招募人數</span></div>
+                                    <div className="text-3xl font-black">{recruitedCount} <span className="text-sm opacity-50 text-white">/ {recruitTarget} 人</span></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* SUCCESSFUL RECRUIT TRACKER (NEW) */}
+                        <div className="glass-panel rounded-3xl p-5 border-l-4 border-indigo-500">
+                            <h3 className="font-bold text-slate-800 mb-3 flex items-center gap-2"><UserCheck size={18} className="text-indigo-500"/> 成功招募追蹤 (Successful Recruits)</h3>
+                            <div className="flex gap-2 mb-3">
+                                <input placeholder="新人名字 (New Agent Name)" className="flex-1 bg-white border-none rounded-xl px-3 py-2 text-sm font-bold shadow-sm focus:ring-2 focus:ring-indigo-500" value={recruitForm.name} onChange={e=>setRecruitForm({...recruitForm,name:e.target.value})}/>
+                                <button onClick={addRecruit} className="bg-indigo-600 text-white px-4 rounded-xl flex items-center justify-center shadow-lg active:scale-95 font-bold text-sm">新增招募</button>
+                            </div>
+                            {recruitsList.length > 0 && (
+                                <div className="space-y-2">
+                                    {recruitsList.map((r,i)=>(
+                                        <div key={i} className="flex justify-between items-center bg-indigo-50/50 p-3 rounded-xl text-sm border border-indigo-100">
+                                            <div className="flex items-center gap-2"><UserCheck size={14} className="text-indigo-600"/><span className="font-bold text-slate-800">{r.name}</span></div>
+                                            <button onClick={()=>deleteRecruit(i)}><Trash2 size={14} className="text-slate-400 hover:text-red-500"/></button>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="grid gap-3">
+                            {Object.values(RECRUIT_ACTIVITY_TYPES).map(t => {
+                                const entries = weeklyData[t.id] || [];
+                                const text = activityInputs[t.id] || '';
+                                return (
+                                    <div key={t.id} className="bg-white rounded-3xl p-1 shadow-sm border border-slate-100">
+                                        <div className={`rounded-[1.3rem] p-3 flex justify-between items-center bg-gradient-to-r ${t.gradient} text-white`}>
+                                            <div className="flex items-center gap-3"><div className="p-2 bg-white/20 rounded-xl"><t.icon size={18}/></div><div><h4 className="font-bold leading-none text-sm">{t.label}</h4><span className="text-[10px] opacity-80 font-medium">{t.desc} ({t.points} pts)</span></div></div>
+                                            <span className="text-2xl font-black">{entries.length}</span>
+                                        </div>
+                                        <div className="p-2">
+                                            <div className="flex gap-2 mb-2">
+                                                <input placeholder="名字/備註..." className="flex-1 bg-slate-50 border-none rounded-xl px-3 py-2 text-sm font-bold focus:ring-2 focus:ring-indigo-500" value={text} onChange={e => setActivityInputs(prev => ({...prev, [t.id]: e.target.value}))} onKeyDown={e => e.key === 'Enter' && addItem(t.id)} />
+                                                <button onClick={() => addItem(t.id)} className="bg-indigo-900 text-white w-10 rounded-xl flex items-center justify-center shadow-md active:scale-95"><Plus size={16}/></button>
+                                            </div>
+                                            {entries.length > 0 && <div className="space-y-1 pl-1">{entries.map((item, idx) => (<div key={idx} className="flex justify-between items-center text-xs text-slate-600 bg-slate-50 px-2 py-1.5 rounded-lg group"><span className="truncate">{item}</span><button onClick={() => deleteItem(t.id, idx)} className="text-slate-300 hover:text-red-400"><Trash2 size={12}/></button></div>))}</div>}
                                         </div>
                                     </div>
                                 );
@@ -445,23 +571,23 @@
                 const data = getReflectionData(currentUser.id, selectedMonth, selectedWeek);
                 return (
                     <div className="space-y-6 pb-24 animate-in slide-in-from-right duration-300">
-                        <div className="flex justify-between items-center">
-                            <h2 className="text-2xl font-black text-slate-800">每週會議檢討</h2>
-                            <button onClick={()=>saveReflection('temp','save')} className={`px-4 py-2 rounded-xl font-bold text-sm transition-all ${saveStatus?'bg-green-500 text-white':'bg-slate-900 text-white'}`}>{saveStatus?'已儲存':'儲存'}</button>
-                        </div>
+                        <div className="flex justify-between items-center"><h2 className="text-2xl font-black text-slate-800">每週會議檢討</h2><button onClick={()=>saveReflection('temp','save')} className={`px-4 py-2 rounded-xl font-bold text-sm transition-all ${saveStatus?'bg-green-500 text-white':'bg-slate-900 text-white'}`}>{saveStatus?'已儲存':'儲存'}</button></div>
                         <div className="grid gap-4">
-                             {[{id:'win',icon:CheckCircle2,color:'text-green-500',border:'border-green-400',label:'做得好的事 (Big Wins)'},{id:'challenge',icon:AlertCircle,color:'text-red-500',border:'border-red-400',label:'遇到的困難 (Blockers)'},{id:'takeaway',icon:Lightbulb,color:'text-indigo-500',border:'border-indigo-400',label:'金句/學習 (Learnings)'}].map(field=>(
-                                 <div key={field.id} className={`glass-panel rounded-3xl p-5 border-l-4 ${field.border}`}>
-                                     <h3 className="font-bold text-slate-800 mb-2 flex items-center gap-2"><field.icon className={field.color} size={18}/> {field.label}</h3>
-                                     <textarea className="w-full bg-slate-50 border-none rounded-xl p-3 text-sm font-medium focus:ring-2 focus:ring-brand-purple min-h-[80px]" value={data[field.id]} onChange={e=>saveReflection(field.id,e.target.value)}/>
-                                 </div>
+                             {[{id:'win',icon:CheckCircle2,color:'text-green-500',border:'border-green-400',label:'做得好的事 (Big Wins)'},{id:'challenge',icon:AlertCircle,color:'text-red-500',border:'border-red-400',label:'遇到的困難 (Blockers)'}].map(field=>(
+                                 <div key={field.id} className={`glass-panel rounded-3xl p-5 border-l-4 ${field.border}`}><h3 className="font-bold text-slate-800 mb-2 flex items-center gap-2"><field.icon className={field.color} size={18}/> {field.label}</h3><textarea className="w-full bg-slate-50 border-none rounded-xl p-3 text-sm font-medium focus:ring-2 focus:ring-brand-purple min-h-[80px]" value={data[field.id]} onChange={e=>saveReflection(field.id,e.target.value)}/></div>
                              ))}
+                             
+                             <div className={`glass-panel rounded-3xl p-5 border-l-4 border-indigo-400`}>
+                                 <h3 className="font-bold text-slate-800 mb-3 flex items-center gap-2"><Lightbulb className="text-indigo-500" size={18}/> 本週學習三件事 (3 Key Learnings)</h3>
+                                 <div className="space-y-3">
+                                     <div className="flex items-center gap-2"><span className="text-indigo-400 font-bold">1.</span><input className="w-full bg-slate-50 border-none rounded-xl p-3 text-sm font-medium focus:ring-2 focus:ring-indigo-500" placeholder="第一件事..." value={data.learning1} onChange={e=>saveReflection('learning1',e.target.value)}/></div>
+                                     <div className="flex items-center gap-2"><span className="text-indigo-400 font-bold">2.</span><input className="w-full bg-slate-50 border-none rounded-xl p-3 text-sm font-medium focus:ring-2 focus:ring-indigo-500" placeholder="第二件事..." value={data.learning2} onChange={e=>saveReflection('learning2',e.target.value)}/></div>
+                                     <div className="flex items-center gap-2"><span className="text-indigo-400 font-bold">3.</span><input className="w-full bg-slate-50 border-none rounded-xl p-3 text-sm font-medium focus:ring-2 focus:ring-indigo-500" placeholder="第三件事..." value={data.learning3} onChange={e=>saveReflection('learning3',e.target.value)}/></div>
+                                 </div>
+                             </div>
                         </div>
                         <div className="bg-slate-900 rounded-[2rem] p-6 text-white shadow-xl mt-4">
-                            <div className="flex justify-between items-center">
-                                <span className="font-bold flex items-center gap-2"><Rocket size={16}/> 設定下週目標分數</span>
-                                <div className="flex items-baseline gap-2 bg-white/10 p-2 rounded-xl border border-white/10"><input type="number" className="w-16 bg-transparent border-none text-right font-black text-2xl p-0 focus:ring-0 text-white" placeholder="0" value={data.nextWeekTarget||''} onChange={e=>saveReflection('nextWeekTarget',parseInt(e.target.value)||0)}/><span className="text-xs font-bold opacity-60 pr-1">分</span></div>
-                            </div>
+                            <div className="flex justify-between items-center"><span className="font-bold flex items-center gap-2"><Rocket size={16}/> 設定下週銷售目標</span><div className="flex items-baseline gap-2 bg-white/10 p-2 rounded-xl border border-white/10"><input type="number" className="w-16 bg-transparent border-none text-right font-black text-2xl p-0 focus:ring-0 text-white" placeholder="0" value={data.nextWeekTarget||''} onChange={e=>saveReflection('nextWeekTarget',parseInt(e.target.value)||0)}/><span className="text-xs font-bold opacity-60 pr-1">分</span></div></div>
                         </div>
                     </div>
                 );
@@ -470,84 +596,84 @@
             const renderYearly = () => {
                 return (
                     <div className="space-y-6 animate-in slide-in-from-bottom duration-300 pb-24">
-                         <div className="flex justify-between items-center mb-4">
-                            <h2 className="text-2xl font-black text-slate-800 flex items-center gap-2"><LayoutGrid className="text-brand-purple" /> 全年趨勢 (Yearly)</h2>
-                            <div className="flex items-center gap-2 bg-white p-2 rounded-xl border border-slate-200 shadow-sm">
-                                <span className="text-xs text-slate-500 font-bold uppercase">月份:</span>
-                                <select value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)} className="border-none bg-indigo-50 text-indigo-700 font-bold rounded-lg cursor-pointer focus:ring-0 text-sm py-1">
-                                    {MONTHS.map(m => <option key={m} value={m}>{m}</option>)}
-                                </select>
-                            </div>
-                         </div>
-
+                         <div className="flex justify-between items-center mb-4"><h2 className="text-2xl font-black text-slate-800 flex items-center gap-2"><LayoutGrid className="text-brand-purple" /> 全年趨勢 (Yearly)</h2><div className="flex items-center gap-2 bg-white p-2 rounded-xl border border-slate-200 shadow-sm"><span className="text-xs text-slate-500 font-bold uppercase">月份:</span><select value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)} className="border-none bg-indigo-50 text-indigo-700 font-bold rounded-lg cursor-pointer focus:ring-0 text-sm py-1">{MONTHS.map(m => <option key={m} value={m}>{m}</option>)}</select></div></div>
                          <div className="glass-panel rounded-3xl overflow-hidden border border-slate-200 shadow-sm">
-                             <div className="overflow-x-auto">
-                                 <table className="w-full text-sm text-left">
-                                    <thead className="bg-slate-900 text-white">
-                                        <tr>
-                                            <th className="px-6 py-4 font-bold whitespace-nowrap sticky left-0 bg-slate-900 z-10">成員</th>
-                                            {WEEKS.map(w => <th key={w} className="px-4 py-4 text-center font-bold">{w}</th>)}
-                                            <th className="px-6 py-4 text-right font-bold text-yellow-400">總分</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-slate-100">
-                                        {teamMembers.length === 0 ? (
-                                            <tr><td colSpan={7} className="p-8 text-center text-slate-400 font-bold">暫無成員數據</td></tr>
-                                        ) : (
-                                            teamMembers.map(member => {
-                                                const monthlyTotal = calculateMonthlyScore(member.id, selectedMonth);
-                                                return (
-                                                    <tr key={member.id} className="hover:bg-slate-50 transition-colors">
-                                                        <td className="px-6 py-4 whitespace-nowrap sticky left-0 bg-white z-10 border-r border-slate-100">
-                                                            <div className="flex items-center gap-3">
-                                                                <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold text-xs border border-slate-200">
-                                                                    {member.avatar}
-                                                                </div>
-                                                                <span className="font-bold text-slate-800">{member.name}</span>
-                                                            </div>
-                                                        </td>
-                                                        {WEEKS.map(week => {
-                                                            const score = calculateWeeklyScore(member.id, selectedMonth, week);
-                                                            let cellClass = "text-slate-400";
-                                                            let bgClass = "";
-                                                            
-                                                            if (score > 0) {
-                                                                cellClass = "text-slate-800";
-                                                                if (score >= 20) { bgClass = "bg-green-100 text-green-800"; }
-                                                                else if (score >= 10) { bgClass = "bg-blue-50 text-blue-700"; }
-                                                            }
-                                                            return (
-                                                                <td key={week} className="px-4 py-4 text-center">
-                                                                    <div className={`mx-auto w-10 h-8 flex items-center justify-center rounded-lg font-bold ${bgClass} ${cellClass}`}>
-                                                                        {score > 0 ? score : "-"}
-                                                                    </div>
-                                                                </td>
-                                                            );
-                                                        })}
-                                                        <td className="px-6 py-4 text-right">
-                                                            <span className="inline-block px-3 py-1 bg-slate-900 text-white rounded-full font-bold text-xs shadow-md">
-                                                                {monthlyTotal}
-                                                            </span>
-                                                        </td>
-                                                    </tr>
-                                                );
-                                            })
-                                        )}
-                                    </tbody>
-                                 </table>
-                             </div>
+                             <div className="overflow-x-auto"><table className="w-full text-sm text-left"><thead className="bg-slate-900 text-white"><tr><th className="px-6 py-4 font-bold whitespace-nowrap sticky left-0 bg-slate-900 z-10">成員</th>{WEEKS.map(w => <th key={w} className="px-4 py-4 text-center font-bold">{w}</th>)}<th className="px-6 py-4 text-right font-bold text-yellow-400">總分 (Sales)</th></tr></thead><tbody className="divide-y divide-slate-100">{teamMembers.length === 0 ? (<tr><td colSpan={7} className="p-8 text-center text-slate-400 font-bold">暫無成員數據</td></tr>) : (teamMembers.map(member => {const monthlyTotal = calculateMonthlyScore(member.id, selectedMonth, 'sales'); return (<tr key={member.id} className="hover:bg-slate-50 transition-colors"><td className="px-6 py-4 whitespace-nowrap sticky left-0 bg-white z-10 border-r border-slate-100"><div className="flex items-center gap-3"><div className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold text-xs border border-slate-200">{member.avatar}</div><span className="font-bold text-slate-800">{member.name}</span></div></td>{WEEKS.map(week => {const score = calculateWeeklyScore(member.id, selectedMonth, week, 'sales'); let cellClass = "text-slate-400", bgClass = ""; if (score > 0) { cellClass = "text-slate-800"; if (score >= 20) { bgClass = "bg-green-100 text-green-800"; } else if (score >= 10) { bgClass = "bg-blue-50 text-blue-700"; } } return (<td key={week} className="px-4 py-4 text-center"><div className={`mx-auto w-10 h-8 flex items-center justify-center rounded-lg font-bold ${bgClass} ${cellClass}`}>{score > 0 ? score : "-"}</div></td>); })}<td className="px-6 py-4 text-right"><span className="inline-block px-3 py-1 bg-slate-900 text-white rounded-full font-bold text-xs shadow-md">{monthlyTotal}</span></td></tr>); }))}</tbody></table></div>
                          </div>
                     </div>
                 );
             };
 
+            const renderManager = () => {
+                if (!isAdmin) return <div className="text-center text-red-500 p-10">Access Denied</div>;
+                return (
+                  <div className="space-y-6 animate-in slide-in-from-bottom duration-300 pb-24">
+                    <div className="flex justify-between items-center">
+                      <h2 className="text-xl font-bold text-gray-800">主管後台 - 團隊管理</h2>
+                      <button onClick={() => { setEditingUser(null); setUserForm({ name: '', role: '', target: 0, achieved: 0, recruitTarget: 0, recruitedCount: 0 }); setIsUserModalOpen(true); }} className="bg-indigo-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 shadow-lg"><Plus size={16} /> 新增成員</button>
+                    </div>
+                    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                      {teamMembers.map(member => (
+                        <div key={member.id} className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm relative group">
+                          <div className="flex items-start justify-between">
+                            <div className="flex items-center gap-3">
+                              <div className="w-12 h-12 rounded-full bg-gray-100 text-gray-600 flex items-center justify-center font-bold text-lg border-2 border-white shadow-sm">{member.avatar}</div>
+                              <div><h3 className="font-bold text-gray-900">{member.name}</h3><p className="text-xs text-gray-500">{member.role}</p></div>
+                            </div>
+                            <div className="flex gap-1">
+                              {/* Edit Button */}
+                              <button onClick={() => { setEditingUser(member); setUserForm({ name: member.name, role: member.role, target: member.target, recruitTarget: member.recruitTarget || 0, achieved: member.achieved, recruitedCount: member.recruitedCount || 0 }); setIsUserModalOpen(true); }} className="p-2 text-gray-400 hover:text-blue-600"><Edit2 size={16} /></button>
+                              <button onClick={() => deleteUser(member.id)} className="p-2 text-gray-400 hover:text-red-600"><Trash2 size={16} /></button>
+                            </div>
+                          </div>
+                          <div className="mt-4 pt-4 border-t border-gray-50 grid grid-cols-2 gap-4 text-sm">
+                             <div><span className="text-gray-400 block text-xs">Sales Target</span><span className="font-semibold">${member.target?.toLocaleString()}</span></div>
+                             <div><span className="text-gray-400 block text-xs">Recruit Target</span><span className="font-semibold text-indigo-600">{member.recruitTarget || 0} 人</span></div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+            };
+
             return (
                 <div className="flex min-h-screen">
+                    {/* Setup Screen Modal */}
+                    {isSetupOpen && (
+                        <div className="setup-screen">
+                            <div className="bg-white rounded-3xl p-8 w-full max-w-lg shadow-2xl animate-in zoom-in-95 duration-300">
+                                <div className="text-center mb-6">
+                                    <div className="inline-block p-4 bg-indigo-100 rounded-full text-indigo-600 mb-3"><Database size={32}/></div>
+                                    <h2 className="text-2xl font-black text-slate-900">系統初始化 (System Setup)</h2>
+                                    <p className="text-slate-500 text-sm mt-2">請將 Firebase 設定 (Config Object) 貼在下方。</p>
+                                </div>
+                                <div className="space-y-4">
+                                    <textarea 
+                                        className="w-full bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs font-mono focus:ring-2 focus:ring-indigo-500 h-40 resize-none"
+                                        placeholder={`例如:\n{\n  apiKey: "AIzaSy...",\n  authDomain: "...",\n  projectId: "..."\n}`}
+                                        value={configString}
+                                        onChange={e=>setConfigString(e.target.value)}
+                                    ></textarea>
+                                </div>
+                                <button onClick={handleConfigSave} className="w-full mt-6 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-xl transition-colors shadow-lg shadow-indigo-200">連接資料庫 (Connect)</button>
+                                <p className="text-xs text-center text-slate-400 mt-4">設定將儲存於您的瀏覽器 (LocalStorage)</p>
+                            </div>
+                        </div>
+                    )}
+
                     {/* Desktop Sidebar */}
                     <aside className="hidden md:flex w-72 flex-col fixed inset-y-0 z-50 bg-white border-r border-slate-100 p-6">
-                        <div className="mb-10"><h1 className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-brand-purple to-brand-pink leading-tight">RICH FAM<br/>ROYAL TEAM</h1><p className="text-xs font-bold text-slate-400 tracking-[0.2em] mt-2">活動量系統</p></div>
-                        <nav className="flex-1 space-y-2">{[{id:'dashboard',icon:Trophy,label:'排行榜'},{id:'input',icon:Activity,label:'活動量輸入'},{id:'meeting',icon:NotebookPen,label:'每週會議'},{id:'yearly',icon:LayoutGrid,label:'全年趨勢'}].map(i=>(<button key={i.id} onClick={()=>setActiveTab(i.id)} className={`w-full flex items-center gap-4 px-4 py-4 rounded-2xl transition-all font-bold text-sm ${activeTab===i.id?'bg-slate-900 text-white shadow-lg':'text-slate-500 hover:bg-slate-50'}`}><i.icon size={20}/> {i.label}</button>))}</nav>
-                        <div className="mt-auto pt-6 border-t border-slate-100"><div className="flex justify-between mb-2"><span className="text-[10px] font-bold text-slate-400 uppercase">當前用戶</span><button onClick={()=>setIsAdmin(!isAdmin)}>{isAdmin?<Unlock size={14}/>:<Lock size={14}/>}</button></div><select className="w-full bg-slate-50 border border-slate-200 text-slate-700 font-bold text-sm rounded-xl py-3 px-4" value={currentUser?.id||''} onChange={e=>setCurrentUser(teamMembers.find(u=>u.id===e.target.value))}><option disabled value="">選擇成員</option>{teamMembers.map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></div>
+                        <div className="mb-10"><h1 className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-brand-purple to-brand-pink leading-tight">RICH FAM<br/>ROYAL TEAM</h1><p className="text-xs font-bold text-slate-400 tracking-[0.2em] mt-2">活動量系統 v6</p></div>
+                        <nav className="flex-1 space-y-2">{[{id:'dashboard',icon:Trophy,label:'排行榜'},{id:'input',icon:Activity,label:'銷售活動'},{id:'recruit',icon:UserPlus,label:'招募活動'},{id:'meeting',icon:NotebookPen,label:'每週會議'},{id:'yearly',icon:LayoutGrid,label:'全年趨勢'}].map(i=>(<button key={i.id} onClick={()=>setActiveTab(i.id)} className={`w-full flex items-center gap-4 px-4 py-4 rounded-2xl transition-all font-bold text-sm ${activeTab===i.id?'bg-slate-900 text-white shadow-lg':'text-slate-500 hover:bg-slate-50'}`}><i.icon size={20}/> {i.label}</button>))}</nav>
+                        
+                        <div className="mt-auto pt-6 border-t border-slate-100 space-y-4">
+                            <div><div className="flex justify-between mb-2"><span className="text-[10px] font-bold text-slate-400 uppercase">當前用戶</span><button onClick={()=>setIsAdmin(!isAdmin)}>{isAdmin?<Unlock size={14}/>:<Lock size={14}/>}</button></div><select className="w-full bg-slate-50 border border-slate-200 text-slate-700 font-bold text-sm rounded-xl py-3 px-4" value={currentUser?.id||''} onChange={e=>setCurrentUser(teamMembers.find(u=>u.id===e.target.value))}><option disabled value="">選擇成員</option>{teamMembers.map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></div>
+                            <div className="flex justify-between items-center bg-slate-50 p-3 rounded-xl">
+                                <div className="flex items-center gap-2"><div className={`w-2 h-2 rounded-full ${isConfigured ? 'bg-green-500 animate-pulse' : 'bg-red-500'}`}></div><span className="text-xs font-bold text-slate-500">{isConfigured ? '已連線' : '未連線'}</span></div>
+                                <button onClick={handleResetConfig} className="text-slate-400 hover:text-red-500 transition-colors" title="重置設定"><Settings size={14}/></button>
+                            </div>
+                        </div>
                     </aside>
 
                     {/* Mobile Header */}
@@ -555,21 +681,20 @@
 
                     {/* Main */}
                     <main className="flex-1 md:ml-72 p-4 pt-20 md:p-10 max-w-5xl mx-auto w-full">
-                        <div className="flex justify-between items-end mb-6">
-                            <div><h1 className="text-3xl font-black text-slate-900 tracking-tight">{activeTab==='dashboard'?'排行榜':activeTab==='input'?'活動量輸入':activeTab==='meeting'?'每週會議檢討':'全年趨勢'}</h1><p className="text-slate-400 font-medium text-sm mt-1">{selectedMonth}, {selectedWeek}</p></div>
-                            <div className="flex gap-2"><select value={selectedMonth} onChange={e=>setSelectedMonth(e.target.value)} className="bg-white border border-slate-200 rounded-xl text-sm font-bold py-2 px-3 shadow-sm">{MONTHS.map(m=><option key={m} value={m}>{m}</option>)}</select><select value={selectedWeek} onChange={e=>setSelectedWeek(e.target.value)} className="bg-brand-purple text-white border-none rounded-xl text-sm font-bold py-2 px-3 shadow-lg shadow-purple-200">{WEEKS.map(w=><option key={w} value={w}>{w}</option>)}</select></div>
-                        </div>
+                        <div className="flex justify-between items-end mb-6"><div><h1 className="text-3xl font-black text-slate-900 tracking-tight">{activeTab==='dashboard'?'排行榜':activeTab==='input'?'銷售活動':activeTab==='recruit'?'招募活動':activeTab==='meeting'?'每週會議':activeTab==='manager'?'管理後台':'全年趨勢'}</h1><p className="text-slate-400 font-medium text-sm mt-1">{selectedMonth}, {selectedWeek}</p></div><div className="flex gap-2"><select value={selectedMonth} onChange={e=>setSelectedMonth(e.target.value)} className="bg-white border border-slate-200 rounded-xl text-sm font-bold py-2 px-3 shadow-sm">{MONTHS.map(m=><option key={m} value={m}>{m}</option>)}</select><select value={selectedWeek} onChange={e=>setSelectedWeek(e.target.value)} className="bg-brand-purple text-white border-none rounded-xl text-sm font-bold py-2 px-3 shadow-lg shadow-purple-200">{WEEKS.map(w=><option key={w} value={w}>{w}</option>)}</select></div></div>
                         {activeTab==='dashboard'&&renderDashboard()}
                         {activeTab==='input'&&renderInput()}
+                        {activeTab==='recruit'&&renderRecruitment()}
                         {activeTab==='meeting'&&renderMeeting()}
                         {activeTab==='yearly'&&renderYearly()}
-                        {isAdmin && activeTab==='dashboard' && <button onClick={()=>{setEditingUser(null); setIsUserModalOpen(true);}} className="fixed bottom-24 right-6 bg-slate-900 text-white p-4 rounded-full shadow-xl z-50 md:bottom-10 md:right-10"><Plus/></button>}
+                        {activeTab==='manager'&&renderManager()}
+                        {isAdmin && activeTab==='dashboard' && <button onClick={()=>setActiveTab('manager')} className="fixed bottom-24 right-6 bg-slate-900 text-white p-4 rounded-full shadow-xl z-50 md:bottom-10 md:right-10"><Settings size={24}/></button>}
                     </main>
 
                     {/* Mobile Nav */}
-                    <div className="md:hidden fixed bottom-6 inset-x-6 z-50 bg-slate-900/90 backdrop-blur-xl text-white rounded-3xl p-2 shadow-2xl flex justify-around">{[{id:'dashboard',icon:Trophy},{id:'input',icon:Activity},{id:'meeting',icon:NotebookPen},{id:'yearly',icon:LayoutGrid}].map(i=>(<button key={i.id} onClick={()=>setActiveTab(i.id)} className={`p-4 rounded-2xl transition-all ${activeTab===i.id?'bg-brand-purple shadow-lg scale-110 -translate-y-2':'text-slate-400'}`}><i.icon size={24}/></button>))}</div>
+                    <div className="md:hidden fixed bottom-6 inset-x-6 z-50 bg-slate-900/90 backdrop-blur-xl text-white rounded-3xl p-2 shadow-2xl flex justify-around">{[{id:'dashboard',icon:Trophy},{id:'input',icon:Activity},{id:'recruit',icon:UserPlus},{id:'meeting',icon:NotebookPen}].map(i=>(<button key={i.id} onClick={()=>setActiveTab(i.id)} className={`p-4 rounded-2xl transition-all ${activeTab===i.id?'bg-brand-purple shadow-lg scale-110 -translate-y-2':'text-slate-400'}`}><i.icon size={24}/></button>))}</div>
 
-                    {/* Add User Modal */}
+                    {/* Add/Edit User Modal */}
                     {isUserModalOpen && (
                         <div className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
                             <div className="bg-white rounded-3xl p-6 w-full max-w-sm">
@@ -577,12 +702,12 @@
                                 <div className="space-y-3">
                                     <input placeholder="姓名" className="w-full bg-slate-50 border-none rounded-xl p-3 font-bold" value={userForm.name} onChange={e=>setUserForm({...userForm,name:e.target.value})}/>
                                     <input placeholder="職位" className="w-full bg-slate-50 border-none rounded-xl p-3 font-bold" value={userForm.role} onChange={e=>setUserForm({...userForm,role:e.target.value})}/>
-                                    <input type="number" placeholder="目標業績 (Target FYC)" className="w-full bg-slate-50 border-none rounded-xl p-3 font-bold" value={userForm.target} onChange={e=>setUserForm({...userForm,target:e.target.value})}/>
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <div><label className="text-[10px] uppercase font-bold text-slate-400">銷售目標 ($)</label><input type="number" className="w-full bg-slate-50 border-none rounded-xl p-3 font-bold" value={userForm.target} onChange={e=>setUserForm({...userForm,target:e.target.value})}/></div>
+                                        <div><label className="text-[10px] uppercase font-bold text-slate-400">招募目標 (人)</label><input type="number" className="w-full bg-slate-50 border-none rounded-xl p-3 font-bold" value={userForm.recruitTarget} onChange={e=>setUserForm({...userForm,recruitTarget:e.target.value})}/></div>
+                                    </div>
                                 </div>
-                                <div className="flex gap-2 mt-6">
-                                    <button onClick={()=>setIsUserModalOpen(false)} className="flex-1 py-3 font-bold text-slate-400">取消</button>
-                                    <button onClick={saveUser} className="flex-1 bg-brand-purple text-white rounded-xl font-bold shadow-lg">儲存</button>
-                                </div>
+                                <div className="flex gap-2 mt-6"><button onClick={()=>setIsUserModalOpen(false)} className="flex-1 py-3 font-bold text-slate-400">取消</button><button onClick={saveUser} className="flex-1 bg-brand-purple text-white rounded-xl font-bold shadow-lg">儲存</button></div>
                             </div>
                         </div>
                     )}
