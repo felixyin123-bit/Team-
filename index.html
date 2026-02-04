@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Rich Fam 活動量系統 (v7 Mobile)</title>
+    <title>Rich Fam 活動量系統 (v9 Renamed)</title>
     
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -138,7 +138,7 @@
             const [activeTab, setActiveTab] = useState('dashboard');
             const [selectedMonth, setSelectedMonth] = useState(getCurrentMonth());
             const [selectedWeek, setSelectedWeek] = useState(getCurrentWeek());
-            const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false); // New: Mobile Menu State
+            const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false); 
             
             // UI State
             const [activityInputs, setActivityInputs] = useState({});
@@ -407,7 +407,7 @@
                                         <div key={m.id} className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 flex items-center gap-4 group hover:border-brand-purple transition-all">
                                             <div className={`w-8 h-8 rounded-full flex items-center justify-center font-black text-sm ${idx<3?'bg-slate-900 text-white':'bg-slate-100 text-slate-500'}`}>{idx+1}</div>
                                             <div className="flex-1">
-                                                <div className="flex justify-between items-center mb-1"><h3 className="font-bold text-slate-800">{m.name}</h3><span className="text-xl font-black text-brand-purple">{sScore} <span className="text-xs text-slate-400 font-medium">Sales</span></span></div>
+                                                <div className="flex justify-between items-center mb-1"><h3 className="font-bold text-slate-800">{m.name}</h3><span className="text-xl font-black text-brand-purple">{sScore} <span className="text-xs text-slate-400 font-medium">活動量</span></span></div>
                                                 {sTarget > 0 && <div className="mb-2"><div className="flex justify-between text-[10px] uppercase font-bold text-slate-400 mb-1"><span>銷售活動進度</span><span>{Math.round((sScore/sTarget)*100)}%</span></div><div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden"><div className="h-full bg-gradient-to-r from-brand-purple to-brand-pink" style={{width:`${Math.min(100,(sScore/sTarget)*100)}%`}}></div></div></div>}
                                                 <div className="mb-2"><div className="flex justify-between text-[10px] uppercase font-bold text-slate-400 mb-1"><span>成功招募人數 (Target: {recruitTarget})</span><span className={recruitedCount > 0 ? 'text-indigo-600 font-bold' : ''}>{recruitedCount} 人 ({Math.round(recruitPct)}%)</span></div><div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden"><div className="h-full bg-gradient-to-r from-blue-400 to-indigo-500" style={{width:`${recruitPct}%`}}></div></div></div>
                                                 <div><div className="flex justify-between text-[10px] uppercase font-bold text-slate-400 mb-1"><span>業績目標 (FYC): ${m.target.toLocaleString()}</span><span className={revPct >= 100 ? 'text-green-600' : 'text-slate-600'}>${m.achieved.toLocaleString()} ({Math.round(revPct)}%)</span></div><div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden"><div className={`h-full rounded-full ${revPct>=100?'bg-emerald-400':'bg-slate-800'}`} style={{width:`${revPct}%`}}></div></div></div>
@@ -431,14 +431,17 @@
 
                 return (
                     <div className="space-y-6 pb-24 animate-in slide-in-from-right duration-300">
+                        {/* Target Banner */}
                         <div className="relative overflow-hidden bg-slate-900 rounded-[2rem] p-6 text-white shadow-xl">
                             <div className="absolute top-0 right-0 w-64 h-64 bg-brand-purple rounded-full blur-[80px] opacity-40"></div>
                             <div className="relative z-10 flex justify-between items-center">
-                                <div><div className="flex items-center gap-2 mb-1 opacity-80"><Zap size={14} className="text-yellow-400 fill-yellow-400"/><span className="text-xs font-bold uppercase tracking-widest">銷售目標 (Sales Target)</span></div><div className="text-4xl font-black">{target || '--'} <span className="text-sm opacity-50">分 (pts)</span></div></div>
+                                <div><div className="flex items-center gap-2 mb-1 opacity-80"><Zap size={14} className="text-yellow-400 fill-yellow-400"/><span className="text-xs font-bold uppercase tracking-widest">本週活動量 (Weekly Activity)</span></div><div className="text-4xl font-black">{target || '--'} <span className="text-sm opacity-50">分 (pts)</span></div></div>
                                 <div className="text-right"><div className="text-4xl font-black">{score}</div><div className={`text-xs font-bold ${pct>=100?'text-green-400':'opacity-50'}`}>{Math.round(pct)}% 達成</div></div>
                             </div>
                             <div className="mt-4 h-1.5 bg-white/10 rounded-full overflow-hidden"><div className={`h-full ${pct>=100?'bg-green-400':'bg-brand-cyan'} transition-all duration-1000`} style={{width:`${pct}%`}}></div></div>
                         </div>
+
+                        {/* Deal Tracker */}
                         <div className="glass-panel rounded-3xl p-5 border-l-4 border-emerald-400">
                             <h3 className="font-bold text-slate-800 mb-3 flex items-center gap-2"><DollarSign size={18} className="text-emerald-500"/> 保單成交輸入 (Deal Tracker)</h3>
                             <div className="flex gap-2 mb-3">
@@ -449,6 +452,7 @@
                             </div>
                             {deals.length > 0 && <div className="space-y-2">{deals.map((d,i)=>(<div key={i} className="flex justify-between items-center bg-emerald-50/50 p-2 rounded-xl text-sm"><div className="flex flex-col"><span className="font-bold text-slate-700">{d.client}</span><span className="text-[10px] text-emerald-600 bg-white/60 px-1 rounded w-fit">{d.type}</span></div><div className="flex items-center gap-2"><span className="font-black text-emerald-600">+${d.fyc}</span><button onClick={()=>deleteDeal(i,d.fyc)}><Trash2 size={14} className="text-slate-400 hover:text-red-500"/></button></div></div>))}</div>}
                         </div>
+
                         <div className="grid gap-3">
                             {Object.values(SALES_ACTIVITY_TYPES).map(t => {
                                 const entries = weeklyData[t.id] || [];
@@ -484,21 +488,37 @@
 
                 return (
                     <div className="space-y-6 pb-24 animate-in slide-in-from-right duration-300">
+                        {/* Recruit Target Banner */}
                         <div className="relative overflow-hidden bg-indigo-900 rounded-[2rem] p-6 text-white shadow-xl">
                             <div className="absolute top-0 right-0 w-64 h-64 bg-pink-500 rounded-full blur-[80px] opacity-40"></div>
                             <div className="relative z-10 flex justify-between items-center">
                                 <div><div className="flex items-center gap-2 mb-1 opacity-80"><UserPlus size={14} className="text-pink-400"/><span className="text-xs font-bold uppercase tracking-widest">招募活動分數</span></div><div className="text-4xl font-black">{score} <span className="text-sm opacity-50">pts</span></div></div>
-                                <div className="text-right"><div className="flex items-center gap-2 mb-1 justify-end opacity-80"><UserCheck size={14} className="text-green-400"/><span className="text-xs font-bold uppercase tracking-widest">成功招募人數</span></div><div className="text-3xl font-black">{recruitedCount} <span className="text-sm opacity-50 text-white">/ {recruitTarget} 人</span></div></div>
+                                <div className="text-right">
+                                    <div className="flex items-center gap-2 mb-1 justify-end opacity-80"><UserCheck size={14} className="text-green-400"/><span className="text-xs font-bold uppercase tracking-widest">成功招募人數</span></div>
+                                    <div className="text-3xl font-black">{recruitedCount} <span className="text-sm opacity-50 text-white">/ {recruitTarget} 人</span></div>
+                                </div>
                             </div>
                         </div>
+
+                        {/* SUCCESSFUL RECRUIT TRACKER (NEW) */}
                         <div className="glass-panel rounded-3xl p-5 border-l-4 border-indigo-500">
                             <h3 className="font-bold text-slate-800 mb-3 flex items-center gap-2"><UserCheck size={18} className="text-indigo-500"/> 成功招募追蹤 (Successful Recruits)</h3>
                             <div className="flex gap-2 mb-3">
                                 <input placeholder="新人名字 (New Agent Name)" className="flex-1 bg-white border-none rounded-xl px-3 py-2 text-sm font-bold shadow-sm focus:ring-2 focus:ring-indigo-500" value={recruitForm.name} onChange={e=>setRecruitForm({...recruitForm,name:e.target.value})}/>
                                 <button onClick={addRecruit} className="bg-indigo-600 text-white px-4 rounded-xl flex items-center justify-center shadow-lg active:scale-95 font-bold text-sm">新增</button>
                             </div>
-                            {recruitsList.length > 0 && <div className="space-y-2">{recruitsList.map((r,i)=>(<div key={i} className="flex justify-between items-center bg-indigo-50/50 p-3 rounded-xl text-sm border border-indigo-100"><div className="flex items-center gap-2"><UserCheck size={14} className="text-indigo-600"/><span className="font-bold text-slate-800">{r.name}</span></div><button onClick={()=>deleteRecruit(i)}><Trash2 size={14} className="text-slate-400 hover:text-red-500"/></button></div>))}</div>}
+                            {recruitsList.length > 0 && (
+                                <div className="space-y-2">
+                                    {recruitsList.map((r,i)=>(
+                                        <div key={i} className="flex justify-between items-center bg-indigo-50/50 p-3 rounded-xl text-sm border border-indigo-100">
+                                            <div className="flex items-center gap-2"><UserCheck size={14} className="text-indigo-600"/><span className="font-bold text-slate-800">{r.name}</span></div>
+                                            <button onClick={()=>deleteRecruit(i)}><Trash2 size={14} className="text-slate-400 hover:text-red-500"/></button>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
                         </div>
+
                         <div className="grid gap-3">
                             {Object.values(RECRUIT_ACTIVITY_TYPES).map(t => {
                                 const entries = weeklyData[t.id] || [];
@@ -510,7 +530,10 @@
                                             <span className="text-2xl font-black">{entries.length}</span>
                                         </div>
                                         <div className="p-2">
-                                            <div className="flex gap-2 mb-2"><input placeholder="名字/備註..." className="flex-1 bg-slate-50 border-none rounded-xl px-3 py-2 text-sm font-bold focus:ring-2 focus:ring-indigo-500" value={text} onChange={e => setActivityInputs(prev => ({...prev, [t.id]: e.target.value}))} onKeyDown={e => e.key === 'Enter' && addItem(t.id)} /><button onClick={() => addItem(t.id)} className="bg-indigo-900 text-white w-10 rounded-xl flex items-center justify-center shadow-md active:scale-95"><Plus size={16}/></button></div>
+                                            <div className="flex gap-2 mb-2">
+                                                <input placeholder="名字/備註..." className="flex-1 bg-slate-50 border-none rounded-xl px-3 py-2 text-sm font-bold focus:ring-2 focus:ring-indigo-500" value={text} onChange={e => setActivityInputs(prev => ({...prev, [t.id]: e.target.value}))} onKeyDown={e => e.key === 'Enter' && addItem(t.id)} />
+                                                <button onClick={() => addItem(t.id)} className="bg-indigo-900 text-white w-10 rounded-xl flex items-center justify-center shadow-md active:scale-95"><Plus size={16}/></button>
+                                            </div>
                                             {entries.length > 0 && <div className="space-y-1 pl-1">{entries.map((item, idx) => (<div key={idx} className="flex justify-between items-center text-xs text-slate-600 bg-slate-50 px-2 py-1.5 rounded-lg group"><span className="truncate">{item}</span><button onClick={() => deleteItem(t.id, idx)} className="text-slate-300 hover:text-red-400"><Trash2 size={12}/></button></div>))}</div>}
                                         </div>
                                     </div>
@@ -533,7 +556,7 @@
                              ))}
                              <div className={`glass-panel rounded-3xl p-5 border-l-4 border-indigo-400`}><h3 className="font-bold text-slate-800 mb-3 flex items-center gap-2"><Lightbulb className="text-indigo-500" size={18}/> 本週學習三件事 (3 Key Learnings)</h3><div className="space-y-3"><div className="flex items-center gap-2"><span className="text-indigo-400 font-bold">1.</span><input className="w-full bg-slate-50 border-none rounded-xl p-3 text-sm font-medium focus:ring-2 focus:ring-indigo-500" placeholder="第一件事..." value={data.learning1} onChange={e=>saveReflection('learning1',e.target.value)}/></div><div className="flex items-center gap-2"><span className="text-indigo-400 font-bold">2.</span><input className="w-full bg-slate-50 border-none rounded-xl p-3 text-sm font-medium focus:ring-2 focus:ring-indigo-500" placeholder="第二件事..." value={data.learning2} onChange={e=>saveReflection('learning2',e.target.value)}/></div><div className="flex items-center gap-2"><span className="text-indigo-400 font-bold">3.</span><input className="w-full bg-slate-50 border-none rounded-xl p-3 text-sm font-medium focus:ring-2 focus:ring-indigo-500" placeholder="第三件事..." value={data.learning3} onChange={e=>saveReflection('learning3',e.target.value)}/></div></div></div>
                         </div>
-                        <div className="bg-slate-900 rounded-[2rem] p-6 text-white shadow-xl mt-4"><div className="flex justify-between items-center"><span className="font-bold flex items-center gap-2"><Rocket size={16}/> 設定下週銷售目標</span><div className="flex items-baseline gap-2 bg-white/10 p-2 rounded-xl border border-white/10"><input type="number" className="w-16 bg-transparent border-none text-right font-black text-2xl p-0 focus:ring-0 text-white" placeholder="0" value={data.nextWeekTarget||''} onChange={e=>saveReflection('nextWeekTarget',parseInt(e.target.value)||0)}/><span className="text-xs font-bold opacity-60 pr-1">分</span></div></div></div>
+                        <div className="bg-slate-900 rounded-[2rem] p-6 text-white shadow-xl mt-4"><div className="flex justify-between items-center"><span className="font-bold flex items-center gap-2"><Rocket size={16}/> 設定下週活動量</span><div className="flex items-baseline gap-2 bg-white/10 p-2 rounded-xl border border-white/10"><input type="number" className="w-16 bg-transparent border-none text-right font-black text-2xl p-0 focus:ring-0 text-white" placeholder="0" value={data.nextWeekTarget||''} onChange={e=>saveReflection('nextWeekTarget',parseInt(e.target.value)||0)}/><span className="text-xs font-bold opacity-60 pr-1">分</span></div></div></div>
                     </div>
                 );
             };
@@ -543,7 +566,7 @@
                     <div className="space-y-6 animate-in slide-in-from-bottom duration-300 pb-24">
                          <div className="flex justify-between items-center mb-4"><h2 className="text-2xl font-black text-slate-800 flex items-center gap-2"><LayoutGrid className="text-brand-purple" /> 全年趨勢 (Yearly)</h2><div className="flex items-center gap-2 bg-white p-2 rounded-xl border border-slate-200 shadow-sm"><span className="text-xs text-slate-500 font-bold uppercase">月份:</span><select value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)} className="border-none bg-indigo-50 text-indigo-700 font-bold rounded-lg cursor-pointer focus:ring-0 text-sm py-1">{MONTHS.map(m => <option key={m} value={m}>{m}</option>)}</select></div></div>
                          <div className="glass-panel rounded-3xl overflow-hidden border border-slate-200 shadow-sm">
-                             <div className="overflow-x-auto"><table className="w-full text-sm text-left"><thead className="bg-slate-900 text-white"><tr><th className="px-6 py-4 font-bold whitespace-nowrap sticky left-0 bg-slate-900 z-10">成員</th>{WEEKS.map(w => <th key={w} className="px-4 py-4 text-center font-bold">{w}</th>)}<th className="px-6 py-4 text-right font-bold text-yellow-400">總分 (Sales)</th></tr></thead><tbody className="divide-y divide-slate-100">{teamMembers.length === 0 ? (<tr><td colSpan={7} className="p-8 text-center text-slate-400 font-bold">暫無成員數據</td></tr>) : (teamMembers.map(member => {const monthlyTotal = calculateMonthlyScore(member.id, selectedMonth, 'sales'); return (<tr key={member.id} className="hover:bg-slate-50 transition-colors"><td className="px-6 py-4 whitespace-nowrap sticky left-0 bg-white z-10 border-r border-slate-100"><div className="flex items-center gap-3"><div className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold text-xs border border-slate-200">{member.avatar}</div><span className="font-bold text-slate-800">{member.name}</span></div></td>{WEEKS.map(week => {const score = calculateWeeklyScore(member.id, selectedMonth, week, 'sales'); let cellClass = "text-slate-400", bgClass = ""; if (score > 0) { cellClass = "text-slate-800"; if (score >= 20) { bgClass = "bg-green-100 text-green-800"; } else if (score >= 10) { bgClass = "bg-blue-50 text-blue-700"; } } return (<td key={week} className="px-4 py-4 text-center"><div className={`mx-auto w-10 h-8 flex items-center justify-center rounded-lg font-bold ${bgClass} ${cellClass}`}>{score > 0 ? score : "-"}</div></td>); })}<td className="px-6 py-4 text-right"><span className="inline-block px-3 py-1 bg-slate-900 text-white rounded-full font-bold text-xs shadow-md">{monthlyTotal}</span></td></tr>); }))}</tbody></table></div>
+                             <div className="overflow-x-auto"><table className="w-full text-sm text-left"><thead className="bg-slate-900 text-white"><tr><th className="px-6 py-4 font-bold whitespace-nowrap sticky left-0 bg-slate-900 z-10">成員</th>{WEEKS.map(w => <th key={w} className="px-4 py-4 text-center font-bold">{w}</th>)}<th className="px-6 py-4 text-right font-bold text-yellow-400">總分 (活動量)</th></tr></thead><tbody className="divide-y divide-slate-100">{teamMembers.length === 0 ? (<tr><td colSpan={7} className="p-8 text-center text-slate-400 font-bold">暫無成員數據</td></tr>) : (teamMembers.map(member => {const monthlyTotal = calculateMonthlyScore(member.id, selectedMonth, 'sales'); return (<tr key={member.id} className="hover:bg-slate-50 transition-colors"><td className="px-6 py-4 whitespace-nowrap sticky left-0 bg-white z-10 border-r border-slate-100"><div className="flex items-center gap-3"><div className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold text-xs border border-slate-200">{member.avatar}</div><span className="font-bold text-slate-800">{member.name}</span></div></td>{WEEKS.map(week => {const score = calculateWeeklyScore(member.id, selectedMonth, week, 'sales'); let cellClass = "text-slate-400", bgClass = ""; if (score > 0) { cellClass = "text-slate-800"; if (score >= 20) { bgClass = "bg-green-100 text-green-800"; } else if (score >= 10) { bgClass = "bg-blue-50 text-blue-700"; } } return (<td key={week} className="px-4 py-4 text-center"><div className={`mx-auto w-10 h-8 flex items-center justify-center rounded-lg font-bold ${bgClass} ${cellClass}`}>{score > 0 ? score : "-"}</div></td>); })}<td className="px-6 py-4 text-right"><span className="inline-block px-3 py-1 bg-slate-900 text-white rounded-full font-bold text-xs shadow-md">{monthlyTotal}</span></td></tr>); }))}</tbody></table></div>
                          </div>
                     </div>
                 );
@@ -618,9 +641,9 @@
 
                     {/* Desktop Sidebar */}
                     <aside className="hidden md:flex w-72 flex-col fixed inset-y-0 z-50 bg-white border-r border-slate-100 p-6">
-                        <div className="mb-10"><h1 className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-brand-purple to-brand-pink leading-tight">RICH FAM<br/>ROYAL TEAM</h1><p className="text-xs font-bold text-slate-400 tracking-[0.2em] mt-2">活動量系統 v7</p></div>
+                        <div className="mb-10"><h1 className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-brand-purple to-brand-pink leading-tight">RICH FAM<br/>ROYAL TEAM</h1><p className="text-xs font-bold text-slate-400 tracking-[0.2em] mt-2">活動量系統 v9</p></div>
                         <nav className="flex-1 space-y-2">
-                            {[{id:'dashboard',icon:Trophy,label:'排行榜'},{id:'input',icon:Activity,label:'銷售活動'},{id:'recruit',icon:UserPlus,label:'招募活動'},{id:'meeting',icon:NotebookPen,label:'每週會議'},{id:'yearly',icon:LayoutGrid,label:'全年趨勢'}].map(i=>(<button key={i.id} onClick={()=>setActiveTab(i.id)} className={`w-full flex items-center gap-4 px-4 py-4 rounded-2xl transition-all font-bold text-sm ${activeTab===i.id?'bg-slate-900 text-white shadow-lg':'text-slate-500 hover:bg-slate-50'}`}><i.icon size={20}/> {i.label}</button>))}
+                            {[{id:'dashboard',icon:Trophy,label:'排行榜'},{id:'input',icon:Activity,label:'活動量'},{id:'recruit',icon:UserPlus,label:'招募活動'},{id:'meeting',icon:NotebookPen,label:'每週會議'},{id:'yearly',icon:LayoutGrid,label:'全年趨勢'}].map(i=>(<button key={i.id} onClick={()=>setActiveTab(i.id)} className={`w-full flex items-center gap-4 px-4 py-4 rounded-2xl transition-all font-bold text-sm ${activeTab===i.id?'bg-slate-900 text-white shadow-lg':'text-slate-500 hover:bg-slate-50'}`}><i.icon size={20}/> {i.label}</button>))}
                             {isAdmin && <button onClick={()=>setActiveTab('manager')} className={`w-full flex items-center gap-4 px-4 py-4 rounded-2xl transition-all font-bold text-sm ${activeTab==='manager'?'bg-slate-900 text-white shadow-lg':'text-slate-500 hover:bg-slate-50'}`}><Settings size={20}/> 管理後台</button>}
                         </nav>
                         <div className="mt-auto pt-6 border-t border-slate-100 space-y-4">
@@ -637,7 +660,7 @@
 
                     {/* Main */}
                     <main className="flex-1 md:ml-72 p-4 pt-20 md:p-10 max-w-5xl mx-auto w-full">
-                        <div className="flex justify-between items-end mb-6"><div><h1 className="text-3xl font-black text-slate-900 tracking-tight">{activeTab==='dashboard'?'排行榜':activeTab==='input'?'銷售活動':activeTab==='recruit'?'招募活動':activeTab==='meeting'?'每週會議':activeTab==='manager'?'管理後台':'全年趨勢'}</h1><p className="text-slate-400 font-medium text-sm mt-1">{selectedMonth}, {selectedWeek}</p></div><div className="flex gap-2"><select value={selectedMonth} onChange={e=>setSelectedMonth(e.target.value)} className="bg-white border border-slate-200 rounded-xl text-sm font-bold py-2 px-3 shadow-sm">{MONTHS.map(m=><option key={m} value={m}>{m}</option>)}</select><select value={selectedWeek} onChange={e=>setSelectedWeek(e.target.value)} className="bg-brand-purple text-white border-none rounded-xl text-sm font-bold py-2 px-3 shadow-lg shadow-purple-200">{WEEKS.map(w=><option key={w} value={w}>{w}</option>)}</select></div></div>
+                        <div className="flex justify-between items-end mb-6"><div><h1 className="text-3xl font-black text-slate-900 tracking-tight">{activeTab==='dashboard'?'排行榜':activeTab==='input'?'活動量':activeTab==='recruit'?'招募活動':activeTab==='meeting'?'每週會議':activeTab==='manager'?'管理後台':'全年趨勢'}</h1><p className="text-slate-400 font-medium text-sm mt-1">{selectedMonth}, {selectedWeek}</p></div><div className="flex gap-2"><select value={selectedMonth} onChange={e=>setSelectedMonth(e.target.value)} className="bg-white border border-slate-200 rounded-xl text-sm font-bold py-2 px-3 shadow-sm">{MONTHS.map(m=><option key={m} value={m}>{m}</option>)}</select><select value={selectedWeek} onChange={e=>setSelectedWeek(e.target.value)} className="bg-brand-purple text-white border-none rounded-xl text-sm font-bold py-2 px-3 shadow-lg shadow-purple-200">{WEEKS.map(w=><option key={w} value={w}>{w}</option>)}</select></div></div>
                         {activeTab==='dashboard'&&renderDashboard()}
                         {activeTab==='input'&&renderInput()}
                         {activeTab==='recruit'&&renderRecruitment()}
