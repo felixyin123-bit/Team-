@@ -113,10 +113,10 @@
             if (mi > 0) return { month: MONTHS[mi-1], week: 'Week 4' };
             return { month: 'Dec', week: 'Week 4' };
         };
-        const parseDocId = (id) => {
-            const p = id.split('_');
-            if (p.length >= 3) return { week: p.pop(), month: p.pop(), userId: p.join('_') };
-            return null;
+        
+        // FIXED: Safe ID Generator instead of crypto.randomUUID for better compatibility
+        const generateId = () => {
+            return Date.now().toString(36) + Math.random().toString(36).substring(2);
         };
 
         // --- Main Component ---
@@ -141,6 +141,7 @@
             
             // Manager UI
             const [isUserModalOpen, setIsUserModalOpen] = useState(false);
+            const [editingUser, setEditingUser] = useState(null); // Added this state
             const [userForm, setUserForm] = useState({ name: '', role: '', target: 0, achieved: 0 });
 
             useEffect(() => {
@@ -173,6 +174,7 @@
                     const unsubUsers = onSnapshot(query(collection(db, 'artifacts', appId, 'public', 'data', 'users')), (snap) => {
                         const members = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
                         setTeamMembers(members);
+                        // Only set default if no user selected yet
                         if (!currentUser && members.length > 0) setCurrentUser(members[0]);
                     });
                     const unsubActivities = onSnapshot(query(collection(db, 'artifacts', appId, 'public', 'data', 'activities')), (snap) => {
@@ -219,55 +221,88 @@
                 return { activityKing, closingKing };
             };
 
-            // Actions
+            // Actions with Error Handling
             const addItem = async (type) => {
                 if (!newItemText.trim() || !currentUser) return;
-                const docId = getDocId(currentUser.id, selectedMonth, selectedWeek);
-                const currentData = activities[docId] || {};
-                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'activities', docId), { ...currentData, [type]: [...(currentData[type] || []), newItemText] });
-                setNewItemText(''); setEditingItem(null);
+                try {
+                    const docId = getDocId(currentUser.id, selectedMonth, selectedWeek);
+                    const currentData = activities[docId] || {};
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'activities', docId), { ...currentData, [type]: [...(currentData[type] || []), newItemText] });
+                    setNewItemText(''); setEditingItem(null);
+                } catch(e) { alert('儲存失敗: ' + e.message); }
             };
+
             const addDeal = async () => {
                 if (!dealForm.client || !dealForm.fyc || !currentUser) return;
-                const fyc = parseInt(dealForm.fyc);
-                const docId = getDocId(currentUser.id, selectedMonth, selectedWeek);
-                const currentData = activities[docId] || {};
-                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'activities', docId), { ...currentData, deals: [...(currentData.deals || []), { ...dealForm, id: Date.now(), fyc }] });
-                await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', currentUser.id), { achieved: increment(fyc) });
-                setDealForm({ client: '', type: '', fyc: '' });
+                try {
+                    const fyc = parseInt(dealForm.fyc);
+                    const docId = getDocId(currentUser.id, selectedMonth, selectedWeek);
+                    const currentData = activities[docId] || {};
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'activities', docId), { ...currentData, deals: [...(currentData.deals || []), { ...dealForm, id: Date.now(), fyc }] });
+                    await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', currentUser.id), { achieved: increment(fyc) });
+                    setDealForm({ client: '', type: '', fyc: '' });
+                } catch(e) { alert('新增保單失敗: ' + e.message); }
             };
+
             const deleteDeal = async (idx, fyc) => {
-                const docId = getDocId(currentUser.id, selectedMonth, selectedWeek);
-                const currentData = activities[docId] || {};
-                const newDeals = (currentData.deals || []).filter((_, i) => i !== idx);
-                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'activities', docId), { ...currentData, deals: newDeals });
-                await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', currentUser.id), { achieved: increment(-fyc) });
+                try {
+                    const docId = getDocId(currentUser.id, selectedMonth, selectedWeek);
+                    const currentData = activities[docId] || {};
+                    const newDeals = (currentData.deals || []).filter((_, i) => i !== idx);
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'activities', docId), { ...currentData, deals: newDeals });
+                    await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', currentUser.id), { achieved: increment(-fyc) });
+                } catch(e) { alert('刪除失敗: ' + e.message); }
             };
+
             const deleteItem = async (type, idx) => {
-                const docId = getDocId(currentUser.id, selectedMonth, selectedWeek);
-                const currentData = activities[docId] || {};
-                const newList = (currentData[type] || []).filter((_, i) => i !== idx);
-                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'activities', docId), { ...currentData, [type]: newList });
+                try {
+                    const docId = getDocId(currentUser.id, selectedMonth, selectedWeek);
+                    const currentData = activities[docId] || {};
+                    const newList = (currentData[type] || []).filter((_, i) => i !== idx);
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'activities', docId), { ...currentData, [type]: newList });
+                } catch(e) { alert('刪除失敗: ' + e.message); }
             };
+
             const saveReflection = async (field, value) => {
-                const docId = getDocId(currentUser.id, selectedMonth, selectedWeek);
-                const current = reflections[docId] || {};
-                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'reflections', docId), { ...current, [field]: value }, { merge: true });
-                setSaveStatus('saved'); setTimeout(()=>setSaveStatus(''), 1500);
+                try {
+                    const docId = getDocId(currentUser.id, selectedMonth, selectedWeek);
+                    const current = reflections[docId] || {};
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'reflections', docId), { ...current, [field]: value }, { merge: true });
+                    if(field === 'temp') { setSaveStatus('saved'); setTimeout(()=>setSaveStatus(''), 1500); }
+                } catch(e) { alert('儲存失敗: ' + e.message); }
             };
+
+            // FIXED: saveUser using generateId instead of crypto.randomUUID
             const saveUser = async () => {
-                if(!userForm.name) return;
-                const uid = crypto.randomUUID();
-                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', uid), { 
-                    name: userForm.name, role: userForm.role, target: Number(userForm.target), achieved: 0,
-                    avatar: userForm.name.substring(0,2).toUpperCase()
-                }, { merge: true });
-                setIsUserModalOpen(false); setUserForm({name:'',role:'',target:0,achieved:0});
+                if(!userForm.name) { alert("請輸入姓名"); return; }
+                try {
+                    // Use editingUser ID if editing, otherwise generate NEW ID
+                    const uid = editingUser ? editingUser.id : generateId();
+                    
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', uid), { 
+                        name: userForm.name, 
+                        role: userForm.role, 
+                        target: Number(userForm.target), 
+                        // Only update achieved if adding new, or keep existing if editing
+                        achieved: editingUser ? editingUser.achieved : 0, 
+                        avatar: userForm.name.substring(0,2).toUpperCase()
+                    }, { merge: true });
+                    
+                    setIsUserModalOpen(false); 
+                    setEditingUser(null);
+                    setUserForm({name:'',role:'',target:0,achieved:0});
+                } catch(e) {
+                    alert('新增成員失敗: ' + e.message);
+                    console.error(e);
+                }
             };
+
             const deleteUser = async (uid) => {
                 if(confirm('確定刪除成員？')) {
-                    await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', uid));
-                    if(currentUser?.id === uid) setCurrentUser(null);
+                    try {
+                        await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', uid));
+                        if(currentUser?.id === uid) setCurrentUser(null);
+                    } catch(e) { alert('刪除失敗'); }
                 }
             };
 
@@ -528,7 +563,7 @@
                         {activeTab==='input'&&renderInput()}
                         {activeTab==='meeting'&&renderMeeting()}
                         {activeTab==='yearly'&&renderYearly()}
-                        {isAdmin && activeTab==='dashboard' && <button onClick={()=>setIsUserModalOpen(true)} className="fixed bottom-24 right-6 bg-slate-900 text-white p-4 rounded-full shadow-xl z-50 md:bottom-10 md:right-10"><Plus/></button>}
+                        {isAdmin && activeTab==='dashboard' && <button onClick={()=>{setEditingUser(null); setIsUserModalOpen(true);}} className="fixed bottom-24 right-6 bg-slate-900 text-white p-4 rounded-full shadow-xl z-50 md:bottom-10 md:right-10"><Plus/></button>}
                     </main>
 
                     {/* Mobile Nav */}
@@ -538,9 +573,16 @@
                     {isUserModalOpen && (
                         <div className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
                             <div className="bg-white rounded-3xl p-6 w-full max-w-sm">
-                                <h3 className="font-black text-xl mb-4">新增成員</h3>
-                                <div className="space-y-3"><input placeholder="姓名" className="w-full bg-slate-50 border-none rounded-xl p-3 font-bold" value={userForm.name} onChange={e=>setUserForm({...userForm,name:e.target.value})}/><input placeholder="職位" className="w-full bg-slate-50 border-none rounded-xl p-3 font-bold" value={userForm.role} onChange={e=>setUserForm({...userForm,role:e.target.value})}/><input type="number" placeholder="目標業績 (Target FYC)" className="w-full bg-slate-50 border-none rounded-xl p-3 font-bold" value={userForm.target} onChange={e=>setUserForm({...userForm,target:e.target.value})}/></div>
-                                <div className="flex gap-2 mt-6"><button onClick={()=>setIsUserModalOpen(false)} className="flex-1 py-3 font-bold text-slate-400">取消</button><button onClick={saveUser} className="flex-1 bg-brand-purple text-white rounded-xl font-bold shadow-lg">儲存</button></div>
+                                <h3 className="font-black text-xl mb-4">{editingUser ? '編輯成員' : '新增成員'}</h3>
+                                <div className="space-y-3">
+                                    <input placeholder="姓名" className="w-full bg-slate-50 border-none rounded-xl p-3 font-bold" value={userForm.name} onChange={e=>setUserForm({...userForm,name:e.target.value})}/>
+                                    <input placeholder="職位" className="w-full bg-slate-50 border-none rounded-xl p-3 font-bold" value={userForm.role} onChange={e=>setUserForm({...userForm,role:e.target.value})}/>
+                                    <input type="number" placeholder="目標業績 (Target FYC)" className="w-full bg-slate-50 border-none rounded-xl p-3 font-bold" value={userForm.target} onChange={e=>setUserForm({...userForm,target:e.target.value})}/>
+                                </div>
+                                <div className="flex gap-2 mt-6">
+                                    <button onClick={()=>setIsUserModalOpen(false)} className="flex-1 py-3 font-bold text-slate-400">取消</button>
+                                    <button onClick={saveUser} className="flex-1 bg-brand-purple text-white rounded-xl font-bold shadow-lg">儲存</button>
+                                </div>
                             </div>
                         </div>
                     )}
